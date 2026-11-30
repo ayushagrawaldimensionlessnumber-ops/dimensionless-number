@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Friction Factor Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Friction Factor Tutorial</h1>
+    <p class="lede">The friction factor applies wherever fluid is pumped through a pipe, from a laboratory tube to a water main. Two things compete. The <span class="c1">pipe wall rubs against the flow</span> and takes pressure from it. The <span class="c2">energy of the moving fluid</span> is what the flow has to spend. f compares them. A larger f means more friction, so more pressure and more pumping power are needed. Rougher pipes and some flow conditions give a larger f, just as a rough road slows a car more than a smooth one. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">Wall friction in a pipe</h2>
+<p>As fluid flows through a pipe, the wall holds back the fluid next to it, and this wall shear stress <span class="c1">τ<sub>w</sub></span> is what costs pressure. The flow carries kinetic energy per unit volume <span class="c2">½ρU²</span>. The friction factor compares them, <span class="c1">f = 8τ<sub>w</sub> / ρU²</span>. Slow flow is laminar (Re below about 2300), has a parabolic velocity profile and gives f = 64/Re. Fast flow is turbulent: the profile is flatter, and f depends only weakly on Re but strongly on the wall roughness ε/D. The two arrows use one logarithmic scale for the pressures τ<sub>w</sub> and ½ρU² (water, pipe diameter 5 cm), and the roughness of the wall is exaggerated.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Flow in a pipe with a velocity profile, wall roughness and arrows for wall shear and kinetic energy"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="3.5,-4" type="button">Slow laminar flow</button><button class="btn" data-p1="4.5,-4" type="button">Water in a smooth pipe</button><button class="btn" data-p1="5,-3" type="button">Commercial steel pipe</button><button class="btn" data-p1="6,-2" type="button">Very rough, fast</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1R">Reynolds number Re <output id="o1R"></output></label><input id="s1R" type="range" min="2.5" max="7.5" step="0.01" value="4.5"></div>
+      <div class="ctl"><label for="s1e">Relative roughness ε/D <output id="o1e"></output></label><input id="s1e" type="range" min="-6" max="-1.3" step="0.01" value="-4"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the friction factor</h2>
+<p>Writing the pressure loss along a pipe of length L, the Darcy friction factor is the loss per diameter of pipe, measured in units of the kinetic energy of the flow:</p><span class="eq">Δp = f (L / D) ½ρU²</span><span class="eq">f = (Δp D / L) / (½ρU²) = 8τ<sub>w</sub> / ρU²</span><p>The left pan is the pressure lost over one diameter of pipe. The right pan is ½ρU². Since f is usually 0.01 to 0.1, the balance sits tilted toward the kinetic energy. Raising the speed raises both pans with U², so f changes only through Re and the roughness. The tilt follows log<sub>10</sub>(f).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the pressure lost over one diameter of pipe and the kinetic pressure"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="3.5,-4" type="button">Slow laminar flow</button><button class="btn" data-p2="4.5,-4" type="button">Water in a smooth pipe</button><button class="btn" data-p2="5,-3" type="button">Commercial steel pipe</button><button class="btn" data-p2="6,-2" type="button">Very rough, fast</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2R">Reynolds number Re <output id="o2R"></output></label><input id="s2R" type="range" min="2.5" max="7.5" step="0.01" value="4.5"></div>
+      <div class="ctl"><label for="s2e">Relative roughness ε/D <output id="o2e"></output></label><input id="s2e" type="range" min="-6" max="-1.3" step="0.01" value="-4"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">The Moody chart</h2>
+<p>The chart shows f against Re for different wall roughness. In laminar flow (Re below about 2300) f = 64/Re and the roughness does not matter. Between about 2300 and 4000 the flow is changing between laminar and turbulent and f is uncertain (dashed). In turbulent flow, f for a smooth pipe falls slowly with Re (about 0.316 Re<sup>−0.25</sup> up to 10⁵), and for a rough pipe it levels out at a value set by ε/D alone. The dot is the point chosen by the sliders. For a given flow rate, the pumping cost of a pipe grows with f, so a rough or corroded pipe costs more to operate.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A Moody chart of friction factor against Reynolds number for several relative roughness values with a marker"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="3.5,-4" type="button">Slow laminar flow</button><button class="btn" data-p3="4.5,-4" type="button">Water in a smooth pipe</button><button class="btn" data-p3="5,-3" type="button">Commercial steel pipe</button><button class="btn" data-p3="6,-2" type="button">Very rough, fast</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3R">Reynolds number Re <output id="o3R"></output></label><input id="s3R" type="range" min="2.5" max="7.5" step="0.01" value="4.5"></div>
+      <div class="ctl"><label for="s3e">Relative roughness ε/D <output id="o3e"></output></label><input id="s3e" type="range" min="-6" max="-1.3" step="0.01" value="-4"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Range</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>Re < 2300</td><td>Laminar. f = 64/Re. The wall roughness does not matter.</td><td>Oil in a small pipe, blood in an artery.</td></tr><tr><td>2300 to 4000</td><td>Transition. f is uncertain, and the flow may jump between states.</td><td>Avoid designing in this range.</td></tr><tr><td>Re > 4000, smooth</td><td>Turbulent. f falls slowly with Re, about 0.316 Re^−0.25 (Blasius, Re < 10⁵).</td><td>Drawn tubing, glass, plastic.</td></tr><tr><td>Re large, rough</td><td>Fully rough. f depends only on ε/D, and Δp ∝ U².</td><td>Concrete, corroded steel, fast water mains.</td></tr></tbody></table></div>
+    <p class="note">This is the Darcy (Moody) friction factor. The Fanning friction factor, common in chemical engineering texts, is four times smaller, f<sub>Fanning</sub> = f/4 = τ<sub>w</sub> / (½ρU²), and gives Δp = 4 f<sub>F</sub> (L/D) ½ρU². Always check which one is meant. The values here use the Haaland equation for turbulent flow and a straight-line blend across the transition, which is only a schematic.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  function fOf(Re, e) {
+    var fl = 64 / Re, tu = function (R) { var v = -1.8 * log10(Math.pow(e / 3.7, 1.11) + 6.9 / R); return 1 / (v * v); };
+    if (Re <= 2300) return fl; if (Re >= 4000) return tu(Re);
+    var t = (log10(Re) - log10(2300)) / (log10(4000) - log10(2300)); return Math.exp((1 - t) * Math.log(64 / 2300) + t * Math.log(tu(4000)));
+  }
+  var MU = 1e-3, RHO = 1000, DD = 0.05, F1 = { R: 3e4, e: 1e-4 };
+  var Uof = function (Re) { return Re * MU / (RHO * DD); };
+  function prof(y, Re) { var a = Math.abs(y); if (Re < 2300) return 2 * (1 - a * a); var n = -1.7 + 1.8 * log10(Re); return (n + 1) * (2 * n + 1) / (2 * n * n) * Math.pow(Math.max(1 - a, 0.0001), 1 / n); }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.75 : 0.44; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, cy = h * 0.58, hh = 0.2 * h, k, x0 = 20, x1 = w - 20, U = Uof(F1.R), f = fOf(F1.R, F1.e);
+    ctx.globalAlpha = 0.85; ctx.fillStyle = C.fluid; ctx.fillRect(x0, cy - hh, x1 - x0, 2 * hh); ctx.globalAlpha = 1;
+    var rg = clamp(3 + 5 * (log10(F1.e) + 6) / 4.7, 0, 9) * (F1.e < 1e-5 ? 0.3 : 1);
+    [-1, 1].forEach(function (sg) {
+      ctx.fillStyle = C.plate; ctx.globalAlpha = 0.5; ctx.fillRect(x0, sg > 0 ? cy + hh : cy - hh - 10, x1 - x0, 10); ctx.globalAlpha = 1;
+      for (var x = x0; x < x1; x += 7) { var bh = rg * (0.4 + 0.6 * Math.abs(Math.sin(x * 1.7 + (sg > 0 ? 1 : 0)))); ctx.fillStyle = C.plate; ctx.fillRect(x, sg > 0 ? cy + hh - bh : cy - hh, 4, bh); }
+      line(ctx, x0, cy + sg * hh, x1, cy + sg * hh, C.fg, 1.5);
+    });
+    var vs = Re => 0; var sc = 0.28 * w / 2.2; var xp = w * 0.5, ys = [-0.9, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.9];
+    ys.forEach(function (y) { var u = prof(y, F1.R); arrow(ctx, xp - 2, cy + y * hh, xp - 2 + 0.2 * w * u / 2.1 + 3, cy + y * hh, C.water, 2); });
+    ctx.beginPath(); for (k = -1; k <= 1.001; k += 0.04) { var xx = xp - 2 + 0.2 * w * prof(Math.min(k, 0.995), F1.R) / 2.1 + 3; if (k === -1) ctx.moveTo(xx, cy + k * hh); else ctx.lineTo(xx, cy + k * hh); } ctx.strokeStyle = C.water; ctx.lineWidth = 2; ctx.stroke();
+    if (!s.dots) { s.dots = []; for (k = 0; k < 50; k++) s.dots.push({ x: rnd(), y: rnd() * 1.8 - 0.9 }); }
+    if (s.playing) s.dots.forEach(function (q) { q.x += 0.35 * prof(q.y, F1.R) / 2 * 0.016; if (q.x > 1) q.x -= 1; });
+    s.dots.forEach(function (q) { disc(ctx, x0 + q.x * (x1 - x0), cy + q.y * hh, 2.2, C.water, 0.6); });
+    var tw = f * RHO * U * U / 8, ke = 0.5 * RHO * U * U, fa = clamp((log10(tw) + 4) / 8, 0, 1), fb = clamp((log10(ke) + 4) / 8, 0, 1);
+    arrow(ctx, 12, 20, 24 + 0.28 * w * fa, 20, C.c1, 4); text(ctx, 'wall shear τ_w = ' + fmtP(tw), 34 + 0.28 * w * fa, 24, C.c1, 'left', 12, 600);
+    arrow(ctx, 12, 42, 24 + 0.28 * w * fb, 42, C.c2, 4); text(ctx, 'kinetic ½ρU² = ' + fmtP(ke), 34 + 0.28 * w * fb, 46, C.c2, 'left', 12, 600);
+    text(ctx, F1.R < 2300 ? 'laminar: parabolic profile' : F1.R < 4000 ? 'transition' : 'turbulent: flatter profile', 20, h - 12, C.muted, 'left', 12);
+    text(ctx, 'flow →', w - 20, h - 12, C.muted, 'right', 12);
+  }, null);
+  function setA() {
+    F1.R = logv('s1R'); F1.e = logv('s1e'); $('o1R').innerHTML = fmt(F1.R); $('o1e').innerHTML = fmt(F1.e);
+    var f = fOf(F1.R, F1.e), U = Uof(F1.R);
+    $('r1').innerHTML = '<div class="big">f = ' + f.toFixed(4) + '</div><div>Fanning f/4 = ' + (f / 4).toFixed(4) + '</div><div>U = ' + fmtU(U) + '</div><div>Δp/L = ' + fmtP(f * RHO * U * U / (2 * DD)) + ' per m</div>';
+  }
+  on(['s1R', 's1e'], setA, s1);
+  function setRE(p, a) { setlog(p + 'R', Math.pow(10, +a[0])); setlog(p + 'e', Math.pow(10, +a[1])); }
+  press('[data-p1]', function (b) { return function () { setRE('s1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  var F2 = { R: 3e4, e: 1e-4 };
+  var s2 = makeBalance('c2', function () {
+    var f = fOf(F2.R, F2.e), U = Uof(F2.R), ke = 0.5 * RHO * U * U, fl = f * ke, g = function (v) { return clamp((log10(v) + 4) / 8, 0, 1); };
+    return { ratio: f, title: 'f = ' + f.toFixed(4), hi: 'friction loss is larger', lo: 'kinetic pressure is larger',
+      L: { name: 'friction over one D', txt: fmtP(fl), col: 'c1', f: g(fl) }, R: { name: 'kinetic ½ρU²', txt: fmtP(ke), col: 'c2', f: g(ke) } };
+  });
+  function setB() { F2.R = logv('s2R'); F2.e = logv('s2e'); $('o2R').innerHTML = fmt(F2.R); $('o2e').innerHTML = fmt(F2.e); var f = fOf(F2.R, F2.e); $('r2').innerHTML = '<div class="big">f = ' + f.toFixed(4) + '</div><div>log₁₀ f = ' + log10(f).toFixed(2) + '</div><div>Δp = f (L/D) ½ρU²</div>'; }
+  on(['s2R', 's2e'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setRE('s2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  var F3 = { R: 3e4, e: 1e-4 };
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.95 : 0.55; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.12 * w, px1 = w - 16, pt = 0.08 * h, pb = 0.82 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * (e - 2.5) / 5.5; }, Y = function (v) { return pb - (pb - pt) * (log10(v) + 2.1) / 1.1; };
+    [0.01, 0.02, 0.05, 0.1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '', px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [3, 4, 5, 6, 7, 8].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    ctx.save(); ctx.beginPath(); ctx.rect(px0, pt, px1 - px0, pb - pt); ctx.clip();
+    ctx.globalAlpha = 0.18; ctx.fillStyle = C.c3; ctx.fillRect(X(log10(2300)), pt, X(log10(4000)) - X(log10(2300)), pb - pt); ctx.globalAlpha = 1;
+    [0, 1e-4, 1e-3, 1e-2, 0.05].forEach(function (e) {
+      ctx.beginPath(); var first = true;
+      for (d = 2.5; d <= 8; d += 0.04) { var R = Math.pow(10, d), f = fOf(R, e); if (R > 2300 && R < 4000) { first = true; continue; } if (R < 2300 && e > 0) continue; if (first) { ctx.moveTo(X(d), Y(f)); first = false; } else ctx.lineTo(X(d), Y(f)); }
+      ctx.strokeStyle = C.muted; ctx.lineWidth = 1.6; ctx.stroke();
+      if (e > 0) text(ctx, 'ε/D = ' + e, px1 - 4, Y(fOf(1e8, e)) - 4, C.muted, 'right', 10);
+    });
+    ctx.beginPath(); for (d = 2.5; d <= Math.log10(2300); d += 0.04) { if (d === 2.5) ctx.moveTo(X(d), Y(64 / Math.pow(10, d))); else ctx.lineTo(X(d), Y(64 / Math.pow(10, d))); } ctx.strokeStyle = C.c2; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); for (d = log10(Math.max(F3.R, 4000)) - 0; d <= 0; d++); ctx.restore();
+    var f = fOf(F3.R, F3.e), pu = s.playing ? 2 * Math.sin(s.t * 4) : 0;
+    ctx.beginPath(); for (d = 2.5; d <= 8; d += 0.04) { var R2 = Math.pow(10, d); if (R2 < 2300 || R2 < 4000 && false) { } }
+    disc(ctx, X(log10(F3.R)), Y(f), 7 + pu, C.c1); line(ctx, X(log10(F3.R)), Y(f), X(log10(F3.R)), pb, C.muted, 1, [3, 3]);
+    text(ctx, 'laminar 64/Re', X(2.9), Y(64 / 800) - 8, C.c2, 'left', 12, 600);
+    text(ctx, 'transition', (X(log10(2300)) + X(log10(4000))) / 2, pt + 14, C.c3, 'center', 11);
+    text(ctx, 'friction factor f (Darcy)', px0 + 8, pt - 14, C.muted, 'left', 12);
+    text(ctx, 'Reynolds number Re', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+  }, null);
+  function setC() { F3.R = logv('s3R'); F3.e = logv('s3e'); $('o3R').innerHTML = fmt(F3.R); $('o3e').innerHTML = fmt(F3.e); var f = fOf(F3.R, F3.e); $('r3').innerHTML = '<div class="big">f = ' + f.toFixed(4) + '</div><div>' + (F3.R < 2300 ? 'laminar: f = 64/Re' : F3.R < 4000 ? 'transition: uncertain' : 'turbulent') + '</div><div>doubling U raises Δp by ' + (4 * fOf(F3.R * 2, F3.e) / f).toFixed(1) + '×</div>'; }
+  on(['s3R', 's3e'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setRE('s3', b.getAttribute('data-p3').split(',')); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
