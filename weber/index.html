@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weber Number Tutorial</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f6f9; --panel: #ffffff; --stage: #edf2f7; --fg: #13202c; --muted: #546577; --line: #cdd7e1;
+  --water: #1b6bb5; --c2: #0b7a5f; --iner: #c2410c; --plate: #7d8da0; --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --c2: #4cc9a4; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --c2: #4cc9a4; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq { font-family: var(--font-mono); font-size: 15px; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: inline-block; max-width: 100%; overflow-x: auto; }
+.c2 { color: var(--c2); font-weight: 600; }
+.iner { color: var(--iner); font-weight: 600; }
+.lesson { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c2); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--c2); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c2); outline-offset: 2px; }
+.readout { font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7; }
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">Dimensionless numbers for chemical engineers</p>
+<h1>Weber Number Tutorial</h1>
+<p class="lede">The Weber number applies wherever a drop or bubble moves through another fluid, as in rain, sprays, shower heads, inkjets and atomisers. Two things compete. The <span class="iner">motion of the surrounding fluid</span> tries to tear the drop apart. <span class="c2">Surface tension</span> holds it together like a thin skin. We compares them. A small We gives round, stable drops, such as dew on a leaf. A large We gives drops that stretch and shatter into a fine spray. Every animation below can be changed with the sliders.</p>
+</header>
+<section class="lesson" aria-labelledby="h1s">
+<header>
+<p class="kicker">Step 1 of 3</p>
+<h2 id="h1s">A water drop in a moving air stream</h2>
+<p>Air flowing past a drop of diameter D presses on its front and sucks at its sides. The pressure scale of this motion is <span class="iner">ρU²</span>, and over the drop it makes a force <span class="iner">F<sub>i</sub> ~ ρU²D²</span>. Surface tension acts along the edge of the drop, <span class="c2">F<sub>σ</sub> ~ σD</span>, and keeps the drop round. Dividing both by an area D² gives two pressures: ρU² and σ/D. The drop below is water (σ = 0.072 N/m) in air (ρ = 1.2 kg/m³). Arrow lengths follow one common logarithmic scale for both pressures. As We grows the drop is squashed along the flow and stretched across it.</p>
+</header>
+<div class="stage"><canvas id="c1" role="img" aria-label="A water drop in an air stream, flattened by the flow, with arrows for the inertia of the air and for surface tension"></canvas></div>
+<div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.002,0.1" type="button">Dew in a light breeze</button><button class="btn" data-p1="0.005,9" type="button">Raindrop</button><button class="btn" data-p1="0.0005,60" type="button">Spray droplet</button><button class="btn" data-p1="0.003,40" type="button">Fast stream</button></div>
+<div class="controls"><div class="ctl"><label for="s1D">Drop diameter D <output id="o1D"></output></label><input id="s1D" type="range" min="-4" max="-1.7" step="0.01" value="-2.7"></div><div class="ctl"><label for="s1U">Air speed U <output id="o1U"></output></label><input id="s1U" type="range" min="-1" max="2" step="0.01" value="0.95"></div></div>
+<div class="readout" id="r1"></div>
+</section>
+<section class="lesson" aria-labelledby="h2s">
+<header>
+<p class="kicker">Step 2 of 3</p>
+<h2 id="h2s">The ratio is the Weber number</h2>
+<p>Dividing the inertial force scale by the surface tension force scale gives</p><span class="eq">We = F<sub>i</sub> / F<sub>σ</sub> = ρU²D² / σD = ρU²D / σ</span><p>Here ρ is the density of the fluid whose motion tears at the drop: air for a raindrop, the liquid itself for a drop in a stirred tank. The balance tips toward inertia when We is above 1 and toward surface tension when it is below 1. The tilt follows log<sub>10</sub>(We). The two sides are drawn as the pressures ρU² and σ/D.</p>
+</header>
+<div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the inertia pressure and the surface tension pressure"></canvas></div>
+<div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1.2,0.1,0.002,0.072" type="button">Dew in a light breeze</button><button class="btn" data-p2="1.2,9,0.005,0.072" type="button">Raindrop</button><button class="btn" data-p2="1.2,60,0.0005,0.072" type="button">Spray droplet</button><button class="btn" data-p2="1000,0.5,0.002,0.03" type="button">Oil drop in a stirred tank</button></div>
+<div class="controls"><div class="ctl"><label for="s2r">Density ρ <output id="o2r"></output></label><input id="s2r" type="range" min="0" max="3.3" step="0.01" value="0.08"></div><div class="ctl"><label for="s2U">Speed U <output id="o2U"></output></label><input id="s2U" type="range" min="-1" max="2" step="0.01" value="0.95"></div><div class="ctl"><label for="s2D">Diameter D <output id="o2D"></output></label><input id="s2D" type="range" min="-4" max="-1.7" step="0.01" value="-2.3"></div><div class="ctl"><label for="s2s">Surface tension σ <output id="o2s"></output></label><input id="s2s" type="range" min="-2" max="-0.3" step="0.01" value="-1.14"></div></div>
+<div class="readout" id="r2"></div>
+</section>
+<section class="lesson" aria-labelledby="h3s">
+<header>
+<p class="kicker">Step 3 of 3</p>
+<h2 id="h3s">How a drop breaks up</h2>
+<p>When We is small the drop only wobbles. Above a critical value of about 12, the air wins and the drop breaks. For low-viscosity liquids in a gas stream the breakup changes with We: at first the drop blows out into a thin bag that bursts (bag breakup), then at higher We the edge is peeled off as a sheet (sheet stripping), and at very high We the drop explodes at once (catastrophic breakup). The bar at the bottom shows where the chosen We falls. The number of fragments and their size follow the trend: more and smaller fragments at larger We.</p>
+</header>
+<div class="stage"><canvas id="c3" role="img" aria-label="A drop in an air stream deforming and breaking into fragments, with a logarithmic bar of breakup regimes"></canvas></div>
+<div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="1" type="button">We = 1</button><button class="btn" data-p3="6" type="button">We = 6</button><button class="btn" data-p3="30" type="button">We = 30</button><button class="btn" data-p3="200" type="button">We = 200</button><button class="btn" data-p3="800" type="button">We = 800</button></div>
+<div class="controls"><div class="ctl"><label for="s3W">Weber number We <output id="o3W"></output></label><input id="s3W" type="range" min="-1" max="3" step="0.01" value="1.48"></div></div>
+<div class="readout" id="r3"></div>
+</section>
+<section class="lesson" aria-labelledby="h4s">
+<h2 id="h4s">Rules of thumb</h2>
+<div class="table-wrap"><table><thead><tr><th>We</th><th>What happens</th><th>Examples</th></tr></thead><tbody><tr><td>< 1</td><td>Surface tension dominates. The drop stays nearly spherical.</td><td>Dew on a leaf, small drops in still air, small bubbles.</td></tr><tr><td>1 to 12</td><td>The drop is flattened and oscillates, but holds together.</td><td>Raindrops of a few millimetres falling at their terminal speed.</td></tr><tr><td>12 to 100</td><td>Bag breakup and multimode breakup: the drop blows out into a bag and bursts.</td><td>Large drops in a gust, a drop released into a fast air stream.</td></tr><tr><td>100 to 350</td><td>Sheet stripping: a thin sheet is peeled from the edge and shatters.</td><td>Showers, spray nozzles, spray cans.</td></tr><tr><td>> 350</td><td>Catastrophic breakup: the drop explodes into a fine mist.</td><td>Fuel sprays, atomisers, strong wind on large drops.</td></tr></tbody></table></div>
+<p class="note">The values 12, 50, 100 and 350 are approximate. They come from experiments on low-viscosity liquid drops suddenly exposed to a gas stream, and they shift with the liquid viscosity (see the Ohnesorge number) and with how quickly the flow is applied. The definition also varies: some books use the radius instead of the diameter, which halves We. Check the definition before comparing numbers.</p>
+</section>
+
+</main>
+<script>
+(function () {
+
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var rnd = Math.random, log10 = Math.log10, PI = Math.PI;
+
+  function fmtP(p) {
+    if (p < 1e3) return (p < 0.1 ? p.toExponential(1).replace('e-', '×10⁻').replace('e+', '×10') : p < 10 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    if (p < 1e9) { var m = p / 1e6; return (m < 10 ? m.toFixed(2) : m < 100 ? m.toFixed(1) : m.toFixed(0)) + ' MPa'; }
+    var g = p / 1e9; return (g < 10 ? g.toFixed(2) : g.toFixed(1)) + ' GPa';
+  }
+  function fmt(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) { var e = Math.floor(log10(a)); return (x / Math.pow(10, e)).toFixed(1) + '×10<sup>' + e + '</sup>'; }
+    return a >= 1000 ? x.toFixed(0) : x.toPrecision(3);
+  }
+  function fmtU(u) { return (u < 10 ? u.toFixed(2) : u < 100 ? u.toFixed(1) : u.toFixed(0)) + ' m/s'; }
+  function fmtL(L) { return L >= 0.1 ? (L * 100).toFixed(0) + ' cm' : L >= 0.001 ? (L * 1000).toPrecision(2) + ' mm' : (L * 1e6).toFixed(0) + ' µm'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+      if (s.onSize) s.onSize(s);
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; s.dirty = true; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function tilt(ratio, span) { return clamp(log10(ratio) / span, -1, 1) * 0.22; }
+  function drawBalance(s, C, o) {
+    var ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = o.th;
+    line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+    var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+    line(ctx, xl, yl, xr, yr, C.fg, 4); disc(ctx, cx, py, 5, C.fg);
+    var sl = h * 0.1;
+    function pan(x, y, d) {
+      line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+      line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+      var side = 16 + 24 * clamp((log10(Math.max(d.val, 1e-30)) - o.lo) / o.span, 0, 1);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = d.col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+      var tx = clamp(x, 70, w - 70);
+      text(ctx, d.name, tx, y + sl + 21, d.col, 'center', 13, 600);
+      text(ctx, d.txt, tx, y + sl + 38, C.fg, 'center', 13);
+    }
+    pan(xl, yl, o.L); pan(xr, yr, o.R);
+    text(ctx, o.title, cx, 32, C.fg, 'center', 24, 700);
+    text(ctx, o.sub, cx, 54, C.muted, 'center', 13);
+  }
+
+  /* ---------- Scene 1: drop in an air stream ---------- */
+  var W1 = { D: 0.002, U: 9, rho: 1.2, sig: 0.072 };
+  function we1() { return W1.rho * W1.U * W1.U * W1.D / W1.sig; }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.8 : 0.42; }, draw1, function (s, dt) {
+    var u = 0.04 * Math.pow(W1.U, 0.45) + 0.02;
+    for (var k = 0; k < s.dots.length; k++) { var q = s.dots[k]; q.x += u * dt; if (q.x > 1.03) q.x = -0.03; }
+  });
+  s1.dots = [];
+  for (var j = 0; j < 90; j++) s1.dots.push({ x: rnd(), y: (rnd() < 0.5 ? -1 : 1) * (0.04 + 0.96 * rnd()) });
+  function draw1(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, cx = w * 0.5, cy = h * 0.58, R = 0.15 * h, k, We = we1();
+    var E = We < 16 ? 1 + 0.08 * We : 2.28;
+    E *= 1 + 0.04 * Math.sin(s.t * 7) * clamp(We / 12, 0, 1);
+    var ay = R * Math.pow(E, 1 / 3), ax = R * Math.pow(E, -2 / 3);
+    for (k = 0; k < s.dots.length; k++) {
+      var q = s.dots[k], x = q.x * w, dd = Math.abs(q.y) * 0.38 * h;
+      var y = cy + Math.sign(q.y) * (dd + Math.max(0, ay * 1.2 - dd * 0.7) * Math.exp(-Math.pow((x - cx) / (1.7 * ax), 2)));
+      disc(ctx, x, y, 2.2, C.water, 0.6);
+      disc(ctx, x - 7, y, 1.6, C.water, 0.3);
+    }
+    ctx.beginPath(); ctx.ellipse(cx, cy, ax, ay, 0, 0, 6.2832);
+    ctx.globalAlpha = 0.9; ctx.fillStyle = C.fluid; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.water; ctx.lineWidth = 2.5; ctx.stroke();
+    var Pi = W1.rho * W1.U * W1.U, Ps = W1.sig / W1.D;
+    var fi = clamp((log10(Pi) + 2) / 6, 0, 1), fs = clamp((log10(Ps) + 2) / 6, 0, 1);
+    var li = 10 + 0.14 * h * fi, ls = 10 + 0.14 * h * fs;
+    arrow(ctx, cx - ax - 8 - li, cy, cx - ax - 8, cy, C.iner, 4);
+    arrow(ctx, cx, cy - ay - 8, cx, cy - ay - 8 - li * 0.7, C.iner, 4);
+    arrow(ctx, cx, cy + ay + 8, cx, cy + ay + 8 + li * 0.7, C.iner, 4);
+    [0.8, 2.34, 3.94, 5.48].forEach(function (a) {
+      var px = cx + ax * Math.cos(a), py = cy + ay * Math.sin(a), nx = Math.cos(a) / ax, ny = Math.sin(a) / ay, nl = Math.sqrt(nx * nx + ny * ny);
+      nx /= nl; ny /= nl;
+      arrow(ctx, px + nx * (ls + 4), py + ny * (ls + 4), px + nx * 4, py + ny * 4, C.c2, 4);
+    });
+    disc(ctx, 14, 18, 5, C.iner); text(ctx, 'ρU² = ' + fmtP(Pi) + ' (moving air)', 26, 22, C.fg, 'left', 13);
+    disc(ctx, 14, 38, 5, C.c2); text(ctx, 'σ/D = ' + fmtP(Ps) + ' (surface tension)', 26, 42, C.fg, 'left', 13);
+  }
+  function setA() {
+    W1.D = Math.pow(10, +$('s1D').value); W1.U = Math.pow(10, +$('s1U').value);
+    $('o1D').innerHTML = fmtL(W1.D); $('o1U').innerHTML = fmtU(W1.U);
+    var We = we1();
+    var who = We < 1 ? '<span class="c2">surface tension wins: nearly round</span>' : We < 12 ? 'flattened but holds together' : '<span class="iner">above about 12: the drop breaks up</span>';
+    $('r1').innerHTML = '<div class="big">We = ' + fmt(We) + '</div><div>' + who + '</div>';
+  }
+  on(['s1D', 's1U'], setA, s1);
+  press('[data-p1]', function (b) { return function () {
+    var a = b.getAttribute('data-p1').split(',');
+    $('s1D').value = log10(+a[0]); $('s1U').value = log10(+a[1]); setA(); s1.dirty = true;
+  }; });
+
+  /* ---------- Scene 2: balance ---------- */
+  var W2 = { rho: 1.2, U: 9, D: 0.005, sig: 0.072 };
+  function tg2() { return tilt(W2.rho * W2.U * W2.U * W2.D / W2.sig, 3); }
+  var s2 = scene('c2', function (w) { return w < 520 ? 0.85 : 0.5; }, draw2, function (s, dt) { s.th += (tg2() - s.th) * Math.min(1, dt * 4); });
+  s2.th = tg2();
+  function draw2(s, C) {
+    if (!s.playing) s.th = tg2();
+    var Pi = W2.rho * W2.U * W2.U, Ps = W2.sig / W2.D, We = Pi / Ps;
+    drawBalance(s, C, { th: s.th, lo: -2, span: 7, title: 'We = ' + fmt(We),
+      sub: Math.abs(log10(We)) < 0.05 ? 'the forces balance' : We > 1 ? 'inertia is larger' : 'surface tension is larger',
+      L: { col: C.iner, val: Pi, name: 'inertia', txt: 'ρU² = ' + fmtP(Pi) }, R: { col: C.c2, val: Ps, name: 'surface tension', txt: 'σ/D = ' + fmtP(Ps) } });
+  }
+  function setB() {
+    W2.rho = Math.pow(10, +$('s2r').value); W2.U = Math.pow(10, +$('s2U').value); W2.D = Math.pow(10, +$('s2D').value); W2.sig = Math.pow(10, +$('s2s').value);
+    $('o2r').innerHTML = (W2.rho < 10 ? W2.rho.toFixed(1) : W2.rho.toFixed(0)) + ' kg/m³'; $('o2U').innerHTML = fmtU(W2.U); $('o2D').innerHTML = fmtL(W2.D); $('o2s').innerHTML = (W2.sig * 1000).toPrecision(2) + ' mN/m';
+    var Pi = W2.rho * W2.U * W2.U, Ps = W2.sig / W2.D;
+    $('r2').innerHTML = '<div>ρU² = <span class="iner">' + fmtP(Pi) + '</span></div><div>σ/D = <span class="c2">' + fmtP(Ps) + '</span></div><div class="big">We = ' + fmt(Pi / Ps) + '</div><div>log₁₀ We = ' + log10(Pi / Ps).toFixed(2) + '</div>';
+  }
+  on(['s2r', 's2U', 's2D', 's2s'], setB, s2);
+  press('[data-p2]', function (b) { return function () {
+    var a = b.getAttribute('data-p2').split(',');
+    $('s2r').value = log10(+a[0]); $('s2U').value = log10(+a[1]); $('s2D').value = log10(+a[2]); $('s2s').value = log10(+a[3]); setB(); s2.dirty = true;
+  }; });
+
+  /* ---------- Scene 3: breakup regimes ---------- */
+  var We3 = 30, TC = 3.0;
+  function regime(We) { return We < 1 ? 'no deformation' : We < 12 ? 'deformed, stable' : We < 50 ? 'bag breakup' : We < 100 ? 'multimode breakup' : We < 350 ? 'sheet stripping' : 'catastrophic breakup'; }
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.55; }, draw3, function (s, dt) {
+    for (var k = 0; k < s.dots.length; k++) { var q = s.dots[k]; q.x += (0.25 + 0.1 * q.v) * dt; if (q.x > 1.03) q.x = -0.03; }
+  });
+  s3.dots = []; for (var j3 = 0; j3 < 50; j3++) s3.dots.push({ x: rnd(), y: rnd(), v: rnd() });
+  s3.cyc = -1; s3.key = -1; s3.fr = [];
+  function ensure(s) {
+    var c = Math.floor(s.t / TC);
+    if (c !== s.cyc || s.key !== We3) {
+      s.cyc = c; s.key = We3; s.fr = [];
+      var n = We3 < 12 ? 0 : Math.round(clamp(10 + 45 * log10(We3 / 12), 10, 130));
+      for (var i = 0; i < n; i++) s.fr.push({ a: rnd() * 6.2832, v: 0.3 + rnd() * 0.9, r: (1.2 + 3.2 * rnd()) * clamp(Math.pow(12 / We3, 0.35) * 1.6, 0.5, 1.6) });
+    }
+  }
+  function draw3(s, C) {
+    ensure(s);
+    var ctx = s.ctx, w = s.w, h = s.h, cx = w * 0.3, cy = h * 0.42, R = 0.12 * h, k, i;
+    var p = (s.t % TC) / TC, pb = 0.45, broke = We3 >= 12;
+    var g = clamp(p / pb, 0, 1); g = g * g * (3 - 2 * g);
+    for (k = 0; k < s.dots.length; k++) { var q = s.dots[k]; disc(ctx, q.x * w, h * 0.04 + q.y * h * 0.7, 1.6, C.water, 0.25); }
+    var Eb = 1 + 0.08 * Math.min(We3, 12), E, tt = 0;
+    if (!broke) E = 1 + (Eb - 1) * (0.55 + 0.45 * g) + 0.05 * Math.sin(s.t * 6) * clamp(We3 / 12, 0, 1);
+    else E = Eb + (3.3 - Eb) * g;
+    var ay = R * Math.pow(E, 1 / 3), ax = R * Math.pow(E, -2 / 3);
+    var alpha = 1, remn = 1;
+    if (broke && p > pb) {
+      tt = clamp((p - pb) / (1 - pb), 0, 1);
+      if (We3 >= 350) alpha = 0;
+      else if (We3 >= 100) { remn = 0.45; alpha = 1; }
+      else alpha = clamp(1 - tt * 3, 0, 1);
+    }
+    if (alpha > 0) {
+      var rx = ax * (broke && p > pb && We3 >= 100 ? remn : 1), ry = ay * (broke && p > pb && We3 >= 100 ? remn : 1);
+      if (broke && We3 < 100 && p <= pb) {
+        ctx.beginPath(); ctx.ellipse(cx + ax * 0.9, cy, ax * (0.4 + 2.2 * g), ay * (0.55 + 0.1 * g), 0, -1.5708, 1.5708);
+        ctx.strokeStyle = C.water; ctx.lineWidth = 2; ctx.globalAlpha = 0.7; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      if (broke && We3 >= 100 && p > pb) {
+        for (i = 0; i < 6; i++) { var yy = cy + (i - 2.5) * ry * 0.45; line(ctx, cx + rx * 0.6, yy, cx + rx * 0.6 + 40 + 30 * tt + i * 3, yy + (i - 2.5) * 5 * tt, C.water, 1.5); }
+      }
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 6.2832);
+      ctx.globalAlpha = 0.9 * alpha; ctx.fillStyle = C.fluid; ctx.fill(); ctx.globalAlpha = alpha;
+      ctx.strokeStyle = C.water; ctx.lineWidth = 2.5; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (broke && p > pb) {
+      for (i = 0; i < s.fr.length; i++) {
+        var f = s.fr[i], d = tt * (0.15 + 0.5 * f.v) * w;
+        disc(ctx, cx + ax * 0.5 + d * (0.7 + 0.4 * Math.cos(f.a)) , cy + Math.sin(f.a) * f.v * tt * 0.3 * h, f.r, C.water, 0.85 * (1 - 0.4 * tt));
+      }
+    }
+    text(ctx, 'air stream →', 12, 20, C.muted, 'left', 12);
+    text(ctx, regime(We3), 12, 40, C.fg, 'left', 14, 600);
+    // regime bar on a log axis
+    var bx0 = 0.08 * w, bx1 = 0.92 * w, by = h - 40, X = function (v) { return bx0 + (bx1 - bx0) * (log10(v) + 1) / 4; };
+    var segs = [[0.1, 1, 'c2', 0.25], [1, 12, 'c2', 0.5], [12, 100, 'iner', 0.35], [100, 350, 'iner', 0.6], [350, 1000, 'iner', 0.9]];
+    segs.forEach(function (sg) { ctx.globalAlpha = sg[3]; ctx.fillStyle = C[sg[2]]; ctx.fillRect(X(sg[0]), by, X(sg[1]) - X(sg[0]), 10); ctx.globalAlpha = 1; });
+    (w < 520 ? [0.1, 1, 12, 100, 350, 1000] : [0.1, 1, 12, 50, 100, 350, 1000]).forEach(function (v) { line(ctx, X(v), by - 2, X(v), by + 12, C.fg, 1); text(ctx, '' + v, X(v), by + 26, C.muted, 'center', 11); });
+    var mx = X(We3); arrow(ctx, mx, by - 24, mx, by - 3, C.fg, 3);
+    text(ctx, 'We', mx, by - 30, C.fg, 'center', 12, 600);
+  }
+  function setC() {
+    We3 = Math.pow(10, +$('s3W').value); $('o3W').innerHTML = fmt(We3);
+    $('r3').innerHTML = '<div class="big">We = ' + fmt(We3) + '</div><div>' + regime(We3) + '</div><div>fragments: ' + (We3 < 12 ? 'none' : 'about ' + Math.round(clamp(10 + 45 * log10(We3 / 12), 10, 130)) + ' drawn') + '</div>';
+  }
+  on(['s3W'], setC, s3);
+  $('s3W').addEventListener('input', function () { s3.t = 0; s3.cyc = -1; });
+  press('[data-p3]', function (b) { return function () { $('s3W').value = log10(+b.getAttribute('data-p3')); setC(); s3.t = 0; s3.cyc = -1; s3.dirty = true; }; });
+
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c2: css('--c2'), iner: css('--iner'), plate: css('--plate'), fluid: css('--fluid'), line: css('--line') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
