@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deborah Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Deborah Number Tutorial</h1>
+    <p class="lede">The Deborah number applies wherever a material is neither a plain liquid nor a plain solid, such as putty, dough, gels, polymer melts or even a glacier. Two times are compared. The <span class="c1">time the material needs to relax and flow</span> is measured against the <span class="c2">time that we watch it or push it</span>. When De is small, the material has time to flow and behaves like a liquid. When De is large, it behaves like a solid, as silly putty does when it bounces if struck quickly but flows if left alone. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">Squeeze it quickly or slowly</h2>
+<p>Silly putty is a material that is both liquid and solid. A block of it is squeezed between two plates for a time t<sub>obs</sub>, and then released. The block has a memory: stresses stored in it fade away over the relaxation time <span class="c1">λ</span>. If the squeeze is quick compared with λ (t<sub>obs</sub> much shorter), the stored stress is still there at the end, and the block springs back, like an elastic solid. If the squeeze is slow compared with λ, the stress has already faded, the material has flowed, and it stays flat, like a liquid. The animation always plays in 2.4 s, whatever t<sub>obs</sub> is. The recovered fraction follows a simple model of a spring and a dashpot in series (a Maxwell element).</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A block of putty squeezed between two plates and released, springing back when squeezed quickly and staying flat when squeezed slowly"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1,0.01" type="button">Putty struck hard</button><button class="btn" data-p1="1,1" type="button">Putty pressed for a second</button><button class="btn" data-p1="1,3600" type="button">Putty left for an hour</button><button class="btn" data-p1="100,10" type="button">Soft gel, brief press</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1l">Relaxation time λ <output id="o1l"></output></label><input id="s1l" type="range" min="-3" max="4" step="0.01" value="0"></div>
+      <div class="ctl"><label for="s1t">Observation time t_obs <output id="o1t"></output></label><input id="s1t" type="range" min="-3" max="4" step="0.01" value="-2"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the Deborah number</h2>
+<p>The Deborah number is the ratio of the two times:</p><span class="eq">De = λ / t<sub>obs</sub></span><p>The left pan is the time the material needs to relax, and the right pan is how long we watch or push it. When De is large (the relaxation time is longer than the observation), the material has no time to flow and behaves like a solid. When De is small, it flows like a liquid. The tilt follows log<sub>10</sub>(De). The name comes from the prophetess Deborah, who sang that the mountains flowed before the Lord: on a long enough time scale everything flows.</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the relaxation time and the observation time"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1,0.01" type="button">Putty struck hard</button><button class="btn" data-p2="1,1" type="button">Putty pressed for a second</button><button class="btn" data-p2="1,3600" type="button">Putty left for an hour</button><button class="btn" data-p2="100,10" type="button">Soft gel, brief press</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2l">Relaxation time λ <output id="o2l"></output></label><input id="s2l" type="range" min="-3" max="4" step="0.01" value="0"></div>
+      <div class="ctl"><label for="s2t">Observation time t_obs <output id="o2t"></output></label><input id="s2t" type="range" min="-3" max="4" step="0.01" value="-2"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">Memory fading with time</h2>
+<p>After a sudden strain, the stress in a Maxwell material falls as exp(−t/λ). The curve shows the fraction of the stress left. The dashed line marks the end of the observation, at t = t<sub>obs</sub>. If this line falls early on the curve (De large), a lot of stress is still left and the material behaves like a solid. If it falls late (De small), the stress has gone and the material has flowed. A real polymer has a spread of relaxation times, rather than one, so its curve is more gradual.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A stress relaxation curve with the observation time marked and a block that looks solid or liquid"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="1,0.01" type="button">Putty struck hard</button><button class="btn" data-p3="1,1" type="button">Putty pressed for a second</button><button class="btn" data-p3="1,3600" type="button">Putty left for an hour</button><button class="btn" data-p3="100,10" type="button">Soft gel, brief press</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3l">Relaxation time λ <output id="o3l"></output></label><input id="s3l" type="range" min="-3" max="4" step="0.01" value="0"></div>
+      <div class="ctl"><label for="s3t">Observation time t_obs <output id="o3t"></output></label><input id="s3t" type="range" min="-3" max="4" step="0.01" value="-2"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>De</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≫ 1</td><td>Solid-like. There is little time to flow, and the material stores the load elastically.</td><td>Silly putty struck quickly, a polymer melt in a fast impact, jelly pressed briefly.</td></tr><tr><td>≈ 1</td><td>Viscoelastic. Both flow and elasticity matter.</td><td>Polymer melts in extrusion, dough being kneaded, mucus.</td></tr><tr><td>≪ 1</td><td>Liquid-like. The material flows, and the stress relaxes completely.</td><td>Silly putty left on a table, honey, water (λ about 10⁻¹² s).</td></tr></tbody></table></div>
+    <p class="note">The Deborah number uses an observation or process time, so it is well defined for flows that change with time. For a steady shearing flow the corresponding quantity is the Weissenberg number, Wi = λ γ̇, the product of the relaxation time and the shear rate. The two are often close, but are not the same. The block in Step 1 uses the simplest model with one relaxation time. Real materials have a range of relaxation times and a more complicated response, and their λ depends on temperature.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  var D1 = { l: 1, t: 0.01 };
+  var recov = function (De) { return De * (1 - Math.exp(-1 / De)); };
+  function verdict(De) { return De > 5 ? '<span class="c1">solid-like: bounces back</span>' : De < 0.2 ? '<span class="c2">liquid-like: flows, stays flat</span>' : 'in between: partly recovers'; }
+  function block(ctx, s, x0, x1, yb, hh, De, C, label) {
+    var cx = (x0 + x1) / 2, t = s.t % 6, E = 0.55, f = recov(De), eps, T1 = 2.4, a0 = (x1 - x0) * 0.2, b0 = hh;
+    if (t < T1) eps = E * (t / T1); else if (t < T1 + 0.3) eps = E * (1 - f * ((t - T1) / 0.3)); else eps = E * (1 - f);
+    var a = a0 / Math.sqrt(1 - eps), b = b0 * (1 - eps);
+    ctx.fillStyle = C.plate; ctx.fillRect(x0, yb, x1 - x0, 10);
+    ctx.beginPath(); ctx.ellipse(cx, yb - b / 2 * 0 - b / 2 + b / 2 - b / 2, a, b / 2, 0, 0, 6.2832);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, yb - b / 2, a, b / 2, 0, 0, 6.2832); ctx.fillStyle = C.c1; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+    var py = yb - b - 2, pl = (t < T1 + 0.3) ? 0 : 1;
+    ctx.fillStyle = C.plate; ctx.fillRect(cx - a0 * 1.9, py - 8 - (t >= T1 + 0.3 ? 30 * clamp((t - T1 - 0.3) / 0.5, 0, 1) : 0) + 0, a0 * 3.8, 10); line(ctx, cx, py - 40, cx, py - 8, C.fg, 4);
+    if (t < T1) arrow(ctx, cx + a0 * 2.1, py - 50, cx + a0 * 2.1, py - 10, C.c2, 3);
+    text(ctx, t < T1 ? 'squeezing' : t < T1 + 0.3 ? 'released' : eps > 0.02 ? 'permanent set: ' + Math.round(100 * (1 - f)) + '% of the squeeze' : 'fully recovered', cx, yb + 28, C.fg, 'center', 12, 600);
+  }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.75 : 0.42; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, De = D1.l / D1.t;
+    block(ctx, s, w * 0.05, w * 0.55, h * 0.74, h * 0.3, De, C);
+    text(ctx, 'De = ' + fmt(De), w - 12, 28, C.fg, 'right', 20, 700); text(ctx, De > 5 ? 'solid-like' : De < 0.2 ? 'liquid-like' : 'viscoelastic', w - 12, 50, C.muted, 'right', 13);
+    text(ctx, 'recovers ' + Math.round(100 * recov(De)) + '% of the squeeze', w - 12, h * 0.5, C.c1, 'right', 13, 600);
+    text(ctx, 'time compressed to 2.4 s', w - 12, h - 12, C.muted, 'right', 11);
+  }, null);
+  function setA() { D1.l = logv('s1l'); D1.t = logv('s1t'); $('o1l').innerHTML = fmtTime(D1.l); $('o1t').innerHTML = fmtTime(D1.t); var De = D1.l / D1.t; $('r1').innerHTML = '<div class="big">De = ' + fmt(De) + '</div><div>' + verdict(De) + '</div><div>recovers ' + Math.round(100 * recov(De)) + '%</div>'; }
+  on(['s1l', 's1t'], setA, s1);
+  function setP(p, a) { setlog(p + 'l', +a[0]); setlog(p + 't', +a[1]); }
+  press('[data-p1]', function (b) { return function () { setP('s1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  var D2 = { l: 1, t: 0.01 };
+  var s2 = makeBalance('c2', function () {
+    var g = function (v) { return clamp((log10(v) + 3) / 7, 0, 1); }, De = D2.l / D2.t;
+    return { ratio: De, title: 'De = ' + fmt(De), hi: 'relaxation is slower: solid-like', lo: 'relaxation is faster: liquid-like',
+      L: { name: 'relaxation time λ', txt: fmtTime(D2.l), col: 'c1', f: g(D2.l) }, R: { name: 'observation time', txt: fmtTime(D2.t), col: 'c2', f: g(D2.t) } };
+  });
+  function setB() { D2.l = logv('s2l'); D2.t = logv('s2t'); $('o2l').innerHTML = fmtTime(D2.l); $('o2t').innerHTML = fmtTime(D2.t); var De = D2.l / D2.t; $('r2').innerHTML = '<div class="big">De = ' + fmt(De) + '</div><div>' + verdict(De) + '</div>'; }
+  on(['s2l', 's2t'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setP('s2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  var D3 = { l: 1, t: 0.01 };
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.0 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, De = D3.l / D3.t, d;
+    var px0 = wide ? 0.38 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.4 * h, pb = wide ? 0.78 * h : 0.84 * h;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 3) / 7; }, Y = function (v) { return pb - (pb - pt) * v; };
+    [0, 0.5, 1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '', px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [-3, -1, 1, 3].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    var Sx = function (t) { return Math.exp(-t / D3.l); };
+    ctx.beginPath(); ctx.moveTo(X(-3), Y(1)); for (d = -3; d <= 4; d += 0.03) ctx.lineTo(X(d), Y(Sx(Math.pow(10, d)))); ctx.lineTo(X(4), pb); ctx.lineTo(X(-3), pb); ctx.closePath(); ctx.fillStyle = C.c1; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); for (d = -3; d <= 4; d += 0.03) { var yy = Y(Sx(Math.pow(10, d))); if (d === -3) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    var le = clamp(log10(D3.t), -3, 4), lm = clamp(log10(D3.l), -3, 4);
+    line(ctx, X(lm), pt, X(lm), pb, C.c1, 1.2, [3, 4]); text(ctx, 'λ', X(lm) + 4, pt + 12, C.c1, 'left', 12, 600);
+    line(ctx, X(le), pt - 4, X(le), pb, C.c2, 2, [6, 4]); text(ctx, 'end of observation', X(le), pt - 10, C.c2, 'center', 12, 600);
+    var left = Sx(D3.t); disc(ctx, X(le), Y(left), 7, C.fg);
+    text(ctx, 'fraction of stress left', px0, pt - 28, C.muted, 'left', 12); text(ctx, 'time after a sudden strain (s)', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+    var bx = wide ? 0.18 * w : 0.5 * w, by = wide ? 0.5 * h : 0.2 * h, rw = wide ? 0.13 * w : 0.2 * w;
+    ctx.fillStyle = C.c1; ctx.globalAlpha = 0.3 + 0.55 * left; ctx.fillRect(bx - rw, by - 0.12 * h, 2 * rw, 0.24 * h); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.strokeRect(bx - rw, by - 0.12 * h, 2 * rw, 0.24 * h);
+    text(ctx, left > 0.5 ? 'solid-like' : left < 0.1 ? 'liquid-like' : 'in between', bx, by + 5, C.fg, 'center', 14, 700);
+    text(ctx, Math.round(100 * left) + '% of the stress left', bx, by + 0.12 * h + 22, C.muted, 'center', 12);
+  }, null);
+  function setC() { D3.l = logv('s3l'); D3.t = logv('s3t'); $('o3l').innerHTML = fmtTime(D3.l); $('o3t').innerHTML = fmtTime(D3.t); var De = D3.l / D3.t; $('r3').innerHTML = '<div class="big">De = ' + fmt(De) + '</div><div>stress left at the end = ' + Math.round(100 * Math.exp(-1 / De)) + '%</div><div>' + verdict(De) + '</div>'; }
+  on(['s3l', 's3t'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setP('s3', b.getAttribute('data-p3').split(',')); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
