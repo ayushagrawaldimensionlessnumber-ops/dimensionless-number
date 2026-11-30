@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cauchy Number Tutorial</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f6f9; --panel: #ffffff; --stage: #edf2f7; --fg: #13202c; --muted: #546577; --line: #cdd7e1;
+  --water: #1b6bb5; --c2: #8a3ab9; --iner: #c2410c; --plate: #7d8da0; --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --c2: #c9a2f5; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --c2: #c9a2f5; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq { font-family: var(--font-mono); font-size: 15px; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: inline-block; max-width: 100%; overflow-x: auto; }
+.c2 { color: var(--c2); font-weight: 600; }
+.iner { color: var(--iner); font-weight: 600; }
+.lesson { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c2); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--c2); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c2); outline-offset: 2px; }
+.readout { font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7; }
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">Dimensionless numbers for chemical engineers</p>
+<h1>Cauchy Number Tutorial</h1>
+<p class="lede">The Cauchy number tells us how "squishy" a fluid is when it moves. It compares the <span class="iner">inertia of the flow</span> with the <span class="c2">stiffness of the fluid</span> (its bulk modulus K, the pressure needed to squeeze it). It is simply the Mach number squared. A tiny value means that the fluid does not get squeezed noticeably. A larger value means that it is compressed by the flow, as with a fast gas, or in a liquid during a sudden valve closure that makes a pipe bang (water hammer). Every animation below can be changed with the sliders.</p>
+</header>
+<section class="lesson" aria-labelledby="h1s">
+<header>
+<p class="kicker">Step 1 of 3</p>
+<h2 id="h1s">A valve closes: water hammer</h2>
+<p>Water flows along a pipe at speed <span class="iner">U</span>. At the moment marked by the gate the valve closes. The fluid at the valve stops, but the fluid behind it does not know yet, so it keeps coming and is squeezed. The squeezed, stopped region grows as a compression front that runs back along the pipe at the speed of sound <span class="c2">c = √(K/ρ)</span>. Because the particles upstream still move at U while the front moves at c, the fluid is compressed by the fraction U/c. The pressure rises by Δp = ρcU (the Joukowsky formula). The shaded region is the stopped, compressed fluid. The compression is drawn much larger than the real one, so that you can see it.</p>
+</header>
+<div class="stage"><canvas id="c1" role="img" aria-label="A pipe with moving fluid particles, a valve that closes, and a compression front travelling back along the pipe"></canvas></div>
+<div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1000,2.2e9" type="button">Water</button><button class="btn" data-p1="850,1.5e9" type="button">Oil</button><button class="btn" data-p1="1.2,1.42e5" type="button">Air</button></div>
+<div class="controls"><div class="ctl"><label for="s1U">Flow speed U <output id="o1U"></output></label><input id="s1U" type="range" min="-1" max="2" step="0.01" value="0.48"></div></div>
+<div class="readout" id="r1"></div>
+</section>
+<section class="lesson" aria-labelledby="h2s">
+<header>
+<p class="kicker">Step 2 of 3</p>
+<h2 id="h2s">The ratio is the Cauchy number</h2>
+<p>Inertia gives a pressure scale ρU². The fluid pushes back with its stiffness K. The ratio of the two is</p><span class="eq">Cy = ρU² / K</span><p>Since the speed of sound is c² = K/ρ, this is <span class="eq" style="padding:2px 8px">Cy = U² / c² = Ma²</span>. The balance tips toward stiffness when Cy is below 1, which is the usual case. For water at 3 m/s the two sides differ by a factor of a few hundred thousand, so the right side is drawn far below the left. The block sizes follow the logarithm of each pressure, and the tilt follows log<sub>10</sub>(Cy).</p>
+</header>
+<div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the inertia pressure and the stiffness of the fluid"></canvas></div>
+<div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1000,2.2e9,3" type="button">Water, 3 m/s</button><button class="btn" data-p2="1.2,1.42e5,30" type="button">Air, 30 m/s</button><button class="btn" data-p2="1.2,1.42e5,100" type="button">Air, 100 m/s</button><button class="btn" data-p2="1.2,1.42e5,300" type="button">Air, 300 m/s</button></div>
+<div class="controls"><div class="ctl"><label for="s2r">Density ρ <output id="o2r"></output></label><input id="s2r" type="range" min="0" max="3.3" step="0.01" value="3"></div><div class="ctl"><label for="s2K">Stiffness K <output id="o2K"></output></label><input id="s2K" type="range" min="5" max="10" step="0.01" value="9.34"></div><div class="ctl"><label for="s2U">Speed U <output id="o2U"></output></label><input id="s2U" type="range" min="-1" max="2.7" step="0.01" value="0.48"></div></div>
+<div class="readout" id="r2"></div>
+</section>
+<section class="lesson" aria-labelledby="h3s">
+<header>
+<p class="kicker">Step 3 of 3</p>
+<h2 id="h3s">Two ways to squeeze a fluid</h2>
+<p>How much is the fluid compressed? In a smooth, steady slowdown the pressure rises by about ½ρU², so the density rises by <span class="eq" style="padding:2px 8px">Δρ/ρ ≈ ½ Cy</span>. In a sudden stop the pressure rises by ρcU, so <span class="eq" style="padding:2px 8px">Δρ/ρ = U/c = √Cy</span>. When Cy is small, √Cy is much larger than ½Cy: the same fluid is squeezed far more when it is stopped suddenly than when it is brought to rest gently. This is why water, with Cy of about 10⁻⁶ at pipe speeds, ignores steady flow but still bangs the pipe in water hammer. The plot is logarithmic on both axes.</p>
+</header>
+<div class="stage"><canvas id="c3" role="img" aria-label="Log-log plot of the density rise against the Cauchy number for a gentle steady slowdown and for a sudden stop"></canvas></div>
+<div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-5.39" type="button">Water, 3 m/s</button><button class="btn" data-p3="-1.07" type="button">Air, 100 m/s</button><button class="btn" data-p3="-0.12" type="button">Air, 300 m/s</button></div>
+<div class="controls"><div class="ctl"><label for="s3C">log₁₀ Cy <output id="o3C"></output></label><input id="s3C" type="range" min="-8" max="0" step="0.01" value="-3"></div></div>
+<div class="readout" id="r3"></div>
+</section>
+<section class="lesson" aria-labelledby="h4s">
+<h2 id="h4s">Rules of thumb</h2>
+<div class="table-wrap"><table><thead><tr><th>Cy</th><th>Ma = √Cy</th><th>What it means</th></tr></thead><tbody><tr><td>< 10⁻³</td><td>< 0.03</td><td>Steady flow does not squeeze the fluid at all. A sudden stop can still squeeze it by √Cy, about 3 percent at the edge of this range.</td></tr><tr><td>10⁻³ to 0.1</td><td>0.03 to 0.3</td><td>Steady compression below about 5 percent. Treat as incompressible for steady flow. Sudden stops matter (water hammer in liquids).</td></tr><tr><td>0.1 to 1</td><td>0.3 to 1</td><td>Compressible gas flow. The density changes by more than 5 percent even in steady flow.</td></tr><tr><td>> 1</td><td>> 1</td><td>Supersonic flow. Shocks form, and the simple estimates above no longer hold.</td></tr></tbody></table></div>
+<p class="note">Typical values: water in a pipe at 3 m/s has Cy of about 4×10⁻⁶ but still gives Δp = ρcU of several MPa when stopped suddenly. In a real pipe the wave speed c is lower than √(K/ρ) because the pipe wall stretches, so use the measured wave speed for water hammer. For a gas compressed without heat exchange (isentropic) K = γp. Here K is the bulk modulus of the fluid. In structural mechanics a different Cauchy number, with the elastic modulus of a solid in place of K, is used for the response of flexible bodies in a flow.</p>
+</section>
+
+</main>
+<script>
+(function () {
+
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var rnd = Math.random, log10 = Math.log10, PI = Math.PI;
+
+  function fmtP(p) {
+    if (p < 1e3) return (p < 0.1 ? p.toExponential(1).replace('e-', '×10⁻').replace('e+', '×10') : p < 10 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    if (p < 1e9) { var m = p / 1e6; return (m < 10 ? m.toFixed(2) : m < 100 ? m.toFixed(1) : m.toFixed(0)) + ' MPa'; }
+    var g = p / 1e9; return (g < 10 ? g.toFixed(2) : g.toFixed(1)) + ' GPa';
+  }
+  function fmt(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) { var e = Math.floor(log10(a)); return (x / Math.pow(10, e)).toFixed(1) + '×10<sup>' + e + '</sup>'; }
+    return a >= 1000 ? x.toFixed(0) : x.toPrecision(3);
+  }
+  function fmtU(u) { return (u < 10 ? u.toFixed(2) : u < 100 ? u.toFixed(1) : u.toFixed(0)) + ' m/s'; }
+  function fmtL(L) { return L >= 0.1 ? (L * 100).toFixed(0) + ' cm' : L >= 0.001 ? (L * 1000).toPrecision(2) + ' mm' : (L * 1e6).toFixed(0) + ' µm'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+      if (s.onSize) s.onSize(s);
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; s.dirty = true; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function tilt(ratio, span) { return clamp(log10(ratio) / span, -1, 1) * 0.22; }
+  function drawBalance(s, C, o) {
+    var ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = o.th;
+    line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+    var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+    line(ctx, xl, yl, xr, yr, C.fg, 4); disc(ctx, cx, py, 5, C.fg);
+    var sl = h * 0.1;
+    function pan(x, y, d) {
+      line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+      line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+      var side = 16 + 24 * clamp((log10(Math.max(d.val, 1e-30)) - o.lo) / o.span, 0, 1);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = d.col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+      var tx = clamp(x, 70, w - 70);
+      text(ctx, d.name, tx, y + sl + 21, d.col, 'center', 13, 600);
+      text(ctx, d.txt, tx, y + sl + 38, C.fg, 'center', 13);
+    }
+    pan(xl, yl, o.L); pan(xr, yr, o.R);
+    text(ctx, o.title, cx, 32, C.fg, 'center', 24, 700);
+    text(ctx, o.sub, cx, 54, C.muted, 'center', 13);
+  }
+
+  var SUP = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+  function pw10(n) { return '10' + String(n).split('').map(function (c) { return SUP[c]; }).join(''); }
+  function fmtT(x) { if (x >= 1e-2 && x < 1e4) return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); var e = Math.floor(log10(x)); return (x / Math.pow(10, e)).toFixed(1) + '×' + pw10(e); }
+  /* ---------- Scene 1: water hammer ---------- */
+  var A1 = { rho: 1000, K: 2.2e9, U: 3 };
+  var T0 = 0.8;
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.85 : 0.4; }, draw1, null);
+  function geo1(w, h) { return { x0: 40, x1: w - 46, cy: h * 0.52, ph: h * 0.2 }; }
+  function draw1(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, g = geo1(w, h), Lx = g.x1 - g.x0, cv = 0.4 * Lx, i, r;
+    var Cy = A1.rho * A1.U * A1.U / A1.K, ratio = clamp(Math.sqrt(Cy) * 100, 0.03, 0.8), Uv = ratio * cv;
+    var Tc = T0 + Lx / cv + 1.2, tau = s.t % Tc, closed = tau >= T0, t2 = Math.max(0, tau - T0);
+    var top = g.cy - g.ph, bot = g.cy + g.ph;
+    ctx.globalAlpha = 0.55; ctx.fillStyle = C.fluid; ctx.fillRect(6, top - 8, g.x0 - 6, 2 * g.ph + 16); ctx.fillRect(g.x0, top, Lx, 2 * g.ph); ctx.globalAlpha = 1;
+    text(ctx, 'reservoir', 6, bot + 28, C.muted, 'left', 12);
+    var xf = Math.max(g.x0, g.x1 - cv * t2);
+    if (closed) {
+      ctx.globalAlpha = 0.28; ctx.fillStyle = C.c2; ctx.fillRect(xf, top, g.x1 - xf, 2 * g.ph); ctx.globalAlpha = 1;
+      line(ctx, xf, top - 6, xf, bot + 6, C.c2, 2.5, [5, 4]);
+    }
+    ctx.fillStyle = C.fg; ctx.globalAlpha = 0.25; ctx.fillRect(g.x0, top - 7, Lx, 7); ctx.fillRect(g.x0, bot, Lx, 7); ctx.globalAlpha = 1;
+    line(ctx, g.x0, top, g.x1, top, C.fg, 2); line(ctx, g.x0, bot, g.x1, bot, C.fg, 2);
+    var d = Lx / 30;
+    for (r = 0; r < 5; r++) {
+      var yy = g.cy + (r - 2) * g.ph * 0.42, off = (r * 0.37 % 1) * d;
+      for (i = -150; i <= 30; i++) {
+        var X = i * d + off, x;
+        if (!closed) x = X + Uv * tau;
+        else {
+          var p = X + Uv * T0;
+          if (p > Lx) continue;
+          var m = (Lx - p) / (Uv + cv);
+          x = p + Uv * Math.min(t2, m);
+        }
+        if (x < 0 || x > Lx) continue;
+        disc(ctx, g.x0 + x, yy, 2.6, C.water, 0.9);
+      }
+    }
+    // valve gate
+    var gate = closed ? clamp(t2 / 0.15, 0, 1) : 0;
+    ctx.fillStyle = C.plate; ctx.fillRect(g.x1 - 4, top - 14, 8, 14 + gate * g.ph * 2 + 14 * (1 - gate) * 0 + (gate > 0 ? 0 : 0));
+    ctx.fillRect(g.x1 - 4, bot, 8, 14);
+    ctx.fillRect(g.x1 - 4, top, 8, gate * 2 * g.ph);
+    text(ctx, 'valve', g.x1, bot + 28, C.muted, 'center', 12);
+    arrow(ctx, g.x0 + 10, top - 22, g.x0 + 50, top - 22, C.iner, 3);
+    text(ctx, 'flow, speed U', g.x0 + 56, top - 18, C.iner, 'left', 12, 600);
+    if (closed && xf > g.x0 + 2) {
+      arrow(ctx, xf - 4, bot + 22, xf - 44, bot + 22, C.c2, 3);
+      text(ctx, 'front, speed c', xf - 50, bot + 26, C.c2, 'right', 12, 600);
+    }
+    if (closed) text(ctx, 'stopped, compressed: Δp = ρcU', w - 8, w < 520 ? h - 26 : top - 18, C.c2, 'right', 12, 600);
+    else text(ctx, 'valve open: steady flow', w - 8, w < 520 ? h - 26 : top - 18, C.muted, 'right', 12);
+    text(ctx, 'compression drawn about ×' + (ratio / Math.sqrt(Cy)).toFixed(0) + ' too large', 8, h - 8, C.muted, 'left', 11);
+  }
+  function setA() {
+    A1.U = Math.pow(10, +$('s1U').value); $('o1U').innerHTML = fmtU(A1.U);
+    var c = Math.sqrt(A1.K / A1.rho), Cy = A1.rho * A1.U * A1.U / A1.K;
+    $('r1').innerHTML = '<div>ρ = ' + fmt(A1.rho) + ' kg/m³, K = ' + fmtP(A1.K) + '</div><div>c = <span class="c2">' + c.toFixed(0) + ' m/s</span></div><div class="big">Cy = ' + fmt(Cy) + '</div><div>Δρ/ρ = U/c = ' + fmt(A1.U / c) + '</div><div>Δp = ρcU = <span class="c2">' + fmtP(A1.rho * c * A1.U) + '</span></div>';
+  }
+  on(['s1U'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); A1.rho = +a[0]; A1.K = +a[1]; setA(); s1.t = 0; s1.dirty = true; }; });
+  $('s1U').addEventListener('input', function () { s1.t = 0; });
+
+  /* ---------- Scene 2: balance ---------- */
+  var B2 = { rho: 1000, K: 2.2e9, U: 3 };
+  function tg2() { return tilt(B2.rho * B2.U * B2.U / B2.K, 6); }
+  var s2 = scene('c2', function (w) { return w < 520 ? 0.85 : 0.5; }, draw2, function (s, dt) { s.th += (tg2() - s.th) * Math.min(1, dt * 4); });
+  s2.th = tg2();
+  function draw2(s, C) {
+    if (!s.playing) s.th = tg2();
+    var Pi = B2.rho * B2.U * B2.U, Cy = Pi / B2.K;
+    drawBalance(s, C, { th: s.th, lo: -2, span: 12, title: 'Cy = ' + fmtT(Cy), sub: 'Ma = √Cy = ' + Math.sqrt(Cy).toPrecision(2) + (Cy < 1 ? ': stiffness wins' : ': the flow squeezes the fluid'),
+      L: { col: C.iner, val: Pi, name: 'inertia', txt: 'ρU² = ' + fmtP(Pi) }, R: { col: C.c2, val: B2.K, name: 'stiffness', txt: 'K = ' + fmtP(B2.K) } });
+  }
+  function setB() {
+    B2.rho = Math.pow(10, +$('s2r').value); B2.K = Math.pow(10, +$('s2K').value); B2.U = Math.pow(10, +$('s2U').value);
+    $('o2r').innerHTML = (B2.rho < 10 ? B2.rho.toFixed(1) : B2.rho.toFixed(0)) + ' kg/m³'; $('o2K').innerHTML = fmtP(B2.K); $('o2U').innerHTML = fmtU(B2.U);
+    var c = Math.sqrt(B2.K / B2.rho), Cy = B2.rho * B2.U * B2.U / B2.K;
+    $('r2').innerHTML = '<div>ρU² = <span class="iner">' + fmtP(B2.rho * B2.U * B2.U) + '</span></div><div>K = <span class="c2">' + fmtP(B2.K) + '</span></div><div class="big">Cy = ' + fmt(Cy) + '</div><div>c = ' + c.toFixed(0) + ' m/s, Ma = ' + (B2.U / c).toPrecision(2) + '</div>';
+  }
+  on(['s2r', 's2K', 's2U'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('s2r').value = log10(+a[0]); $('s2K').value = log10(+a[1]); $('s2U').value = log10(+a[2]); setB(); s2.dirty = true; }; });
+
+  /* ---------- Scene 3: two ways to squeeze ---------- */
+  var X3 = -3;
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.95 : 0.55; }, draw3, null);
+  function draw3(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.15 * w, px1 = w - 16, pt = 0.08 * h, pb = 0.82 * h, k, v;
+    var X = function (x) { return px0 + (px1 - px0) * (x + 8) / 8; }, Y = function (y) { return pb - (pb - pt) * (y + 8) / 8; };
+    for (k = -8; k <= 0; k += 2) { line(ctx, X(k), pt, X(k), pb, C.line, 1); line(ctx, px0, Y(k), px1, Y(k), C.line, 1); text(ctx, pw10(k), X(k), pb + 17, C.muted, 'center', 11); text(ctx, pw10(k), px0 - 5, Y(k) + 4, C.muted, 'right', 11); }
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    text(ctx, 'Cauchy number Cy = Ma²', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+    text(ctx, 'density rise Δρ/ρ', px0 + 6, pt - 4, C.muted, 'left', 12);
+    line(ctx, px0, Y(-1.301), px1, Y(-1.301), C.muted, 1, [4, 4]); text(ctx, '5%', px1 - 4, Y(-1.301) - 4, C.muted, 'right', 11);
+    ctx.save(); ctx.beginPath(); ctx.rect(px0, pt, px1 - px0, pb - pt); ctx.clip();
+    line(ctx, X(-8), Y(-4), X(0), Y(0), C.iner, 3);
+    line(ctx, X(-8), Y(-8.301), X(0), Y(-0.301), C.fg, 3);
+    ctx.restore();
+    text(ctx, 'sudden stop: Δρ/ρ = √Cy', px0 + 8, Y(-0.7), C.iner, 'left', 12, 600);
+    text(ctx, 'steady slowdown: Δρ/ρ ≈ ½ Cy', px1 - 6, Y(-4.4), C.fg, 'right', 12, 600);
+    var sA = X3 - 0.301, sB = 0.5 * X3;
+    disc(ctx, X(X3), Y(sB), 6 + (s.playing ? 1.3 * Math.sin(s.t * 4) : 0), C.iner);
+    disc(ctx, X(X3), Y(sA), 6 + (s.playing ? 1.3 * Math.sin(s.t * 4) : 0), C.fg);
+    line(ctx, X(X3), Y(sB), X(X3), pb, C.muted, 1, [3, 3]);
+    [[-5.39, -2.695, 'water, valve closed at 3 m/s', 1], [-1.07, -1.371, 'air at 100 m/s, steady', -1]].forEach(function (e) {
+      ctx.beginPath(); ctx.arc(X(e[0]), Y(e[1]), 5, 0, 6.2832); ctx.strokeStyle = C.c2; ctx.lineWidth = 2.5; ctx.stroke();
+      text(ctx, e[2], X(e[0]) + e[3] * 10, Y(e[1]) + (e[3] > 0 ? 18 : 20), C.c2, e[3] > 0 ? 'left' : 'right', 11, 600);
+    });
+  }
+  function setC() {
+    X3 = +$('s3C').value; $('o3C').innerHTML = pw10(Math.round(X3 * 100) / 100 === Math.round(X3) ? Math.round(X3) : X3.toFixed(2)).replace(/\.0+$/, '');
+    $('o3C').innerHTML = fmt(Math.pow(10, X3));
+    var Cy = Math.pow(10, X3), a = Cy / 2, b = Math.sqrt(Cy);
+    $('r3').innerHTML = '<div class="big">Cy = ' + fmt(Cy) + '</div><div>Ma = ' + b.toPrecision(2) + '</div><div>steady slowdown: Δρ/ρ ≈ ' + (a * 100 < 0.01 ? fmt(a * 100) : (a * 100).toPrecision(2)) + '%</div><div>sudden stop: Δρ/ρ = <span class="iner">' + (b * 100 < 0.01 ? fmt(b * 100) : (b * 100).toPrecision(2)) + '%</span></div><div>ratio = ' + fmt(b / a) + '</div>';
+  }
+  on(['s3C'], setC, s3);
+  press('[data-p3]', function (b) { return function () { $('s3C').value = b.getAttribute('data-p3'); setC(); s3.dirty = true; }; });
+
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c2: css('--c2'), iner: css('--iner'), plate: css('--plate'), fluid: css('--fluid'), line: css('--line') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
