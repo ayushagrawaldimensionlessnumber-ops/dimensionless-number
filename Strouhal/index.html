@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strouhal Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Strouhal Number Tutorial</h1>
+    <p class="lede">The Strouhal number applies wherever a flow beats in time, as with a flag in the wind, a singing wire or the wake behind a chimney. Two things compete. How quickly the flow <span class="c1">changes with time</span> is compared with how quickly the fluid <span class="c2">moves from place to place</span>. St compares them. When St is small, the flow is nearly steady, like a gently flowing river. When St is about 1, the flow beats in a regular rhythm, like a flag flapping in the wind or the singing of a wire in a breeze. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">A rhythm in the wake</h2>
+<p>Fluid flowing past a cylinder, such as a wire, a chimney or a pipe in a river, does not leave a steady wake. Vortices are shed alternately from the two sides, and each one is carried downstream at about the flow speed U. This repeating pattern is a von Kármán vortex street. The shedding frequency f is set by the speed and the size, <span class="c1">f = St U/D</span>, with St about 0.2 for a wide range of conditions. The picture is shown in slow motion, because real frequencies can be hundreds of hertz. Notice that the spacing between vortices stays about 4 to 5 cylinder diameters, and only the frequency changes with U and D. A wire &#39;sings&#39; when f falls in the audible range.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Alternating vortices shed behind a cylinder in a flow, a von Kármán vortex street"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.1,1" type="button">Pipe in a river</button><button class="btn" data-p1="3,10" type="button">Smokestack</button><button class="btn" data-p1="0.002,10" type="button">Wire in the wind</button><button class="btn" data-p1="0.005,30" type="button">Car antenna</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1D">Cylinder diameter D <output id="o1D"></output></label><input id="s1D" type="range" min="-3.5" max="0.7" step="0.01" value="-1"></div>
+      <div class="ctl"><label for="s1U">Flow speed U <output id="o1U"></output></label><input id="s1U" type="range" min="-1" max="1.7" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the Strouhal number</h2>
+<p>Two terms appear in the acceleration of a fluid. The <span class="c1">unsteady term</span>, which says how fast the flow changes with time, is of size U f for an oscillation at frequency f. The <span class="c2">convective term</span>, which says how fast the fluid moves from place to place, is of size U²/L. Dividing them,</p><span class="eq">St = (U f) / (U² / L) = f L / U</span><p>The balance tips toward the unsteady term when St is above 1 and toward the convective term when it is below 1. The tilt follows log<sub>10</sub>(St).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the unsteady and convective acceleration terms"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1,1,1" type="button">St = 1</button><button class="btn" data-p2="0.01,1,1" type="button">Slow river</button><button class="btn" data-p2="0.2,0.1,1" type="button">Cylinder wake (St = 0.2)</button><button class="btn" data-p2="100,0.01,1" type="button">Fast vibration</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2f">Frequency f <output id="o2f"></output></label><input id="s2f" type="range" min="-3" max="5" step="0.01" value="-0.7"></div>
+      <div class="ctl"><label for="s2L">Length L <output id="o2L"></output></label><input id="s2L" type="range" min="-3" max="1" step="0.01" value="-1"></div>
+      <div class="ctl"><label for="s2U">Speed U <output id="o2U"></output></label><input id="s2U" type="range" min="-1" max="2" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">When does the wake oscillate?</h2>
+<p>For a circular cylinder the wake depends on the Reynolds number Re = ρUD/μ. Below Re of about 47 the wake is steady, with two attached eddies and no shedding. From about 47 to a few hundred, vortices are shed regularly, and St grows from about 0.12 to 0.2. From a few hundred up to roughly 3×10⁵, St stays close to 0.2, which is why a single number can be used to estimate frequencies. Above that, the boundary layer turns turbulent, the wake narrows and becomes irregular, and St is less well defined (it is often quoted as 0.2 to 0.3). The curve is an approximate guide.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A wake behind a cylinder for a chosen Reynolds number, and a plot of the Strouhal number against the Reynolds number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="20" type="button">Re = 20</button><button class="btn" data-p3="100" type="button">Re = 100</button><button class="btn" data-p3="10000" type="button">Re = 10⁴</button><button class="btn" data-p3="1e6" type="button">Re = 10⁶</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3R">Reynolds number Re <output id="o3R"></output></label><input id="s3R" type="range" min="0" max="6.5" step="0.01" value="2"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>St</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≪ 1</td><td>Quasi-steady. The flow changes slowly, so it adjusts to the conditions at every moment.</td><td>A slowly rising river, a pulse in a large pipe.</td></tr><tr><td>~ 1</td><td>Unsteady and convective effects are comparable. The flow beats in a regular rhythm.</td><td>A flag flapping, a singing wire, vortex shedding (St ≈ 0.2 for a cylinder), heartbeat in an artery.</td></tr><tr><td>≫ 1</td><td>Oscillation dominates. The fluid moves back and forth little compared with the length scale.</td><td>Fast vibration, high-frequency pulsation of a small gas bubble.</td></tr></tbody></table></div>
+    <p class="note">The value 0.2 is for a circular cylinder in a steady stream. Other bodies have other values, a square cylinder is near 0.13 and a flat plate across the flow is near 0.15. Vortex shedding can shake a structure that has a natural frequency near f, which has damaged chimneys and bridges. The frequency can also be used to measure speed, which is how a vortex flowmeter works.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  function street(ctx, xc, cy, Dpx, fv, t, C, xmax, amp) {
+    var vc = 4.5 * Dpx * fv, j, jmax = Math.floor(2 * fv * (xmax - xc) / vc) + 3, j0 = Math.floor(2 * fv * t) - jmax;
+    for (j = Math.floor(2 * fv * t); j > j0; j--) {
+      var age = t - j / (2 * fv), x = xc + 0.7 * Dpx + vc * age, side = (j % 2 ? 1 : -1);
+      if (age < 0 || x > xmax) continue;
+      var yy = cy + side * (0.35 * Dpx + 0.12 * Dpx * Math.min(age * fv, 1)) * (amp === undefined ? 1 : amp), r = 0.3 * Dpx * (0.7 + 0.4 * Math.min(age * fv, 2)), al = clamp(1 - age * fv / 3.5, 0.15, 1), col = side > 0 ? C.c1 : C.c2, th = -side * age * 7 * fv * 2;
+      ctx.globalAlpha = 0.18 * al; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, yy, r * 1.15, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+      for (var q = 0; q < 2; q++) { ctx.beginPath(); ctx.arc(x, yy, r * (0.45 + 0.5 * q), th + q * 2, th + q * 2 + 4.4); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  function cylinder(ctx, x, y, r, C) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = C.plate; ctx.fill(); ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.stroke(); }
+  function streamlines(ctx, w, h, cy, Dpx, xc, C, t, spd) {
+    for (var k = -3; k <= 3; k++) { if (k === 0) continue; var y0 = cy + k * Dpx * 0.75; ctx.strokeStyle = C.water; ctx.globalAlpha = 0.3; ctx.lineWidth = 1.3; ctx.setLineDash([10, 10]); ctx.lineDashOffset = -t * spd * 40; ctx.beginPath(); ctx.moveTo(0, y0);
+      for (var x = 0; x <= w; x += 6) { var d = (x - xc) / (Dpx * 1.8); ctx.lineTo(x, y0 + (k > 0 ? 1 : -1) * Dpx * 0.5 * Math.exp(-d * d) * Math.exp(-Math.abs(k) * 0.3)); } ctx.stroke(); }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  /* ---- scene 1 ---- */
+  var S1 = { D: 0.1, U: 1 };
+  var fOf = function (D, U) { return 0.2 * U / D; };
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.7 : 0.42; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, cy = h * 0.5, Dpx = 0.1 * h, xc = 0.14 * w, f = fOf(S1.D, S1.U), fv = clamp(0.5 + 0.8 * log10(f + 1), 0.45, 2.2);
+    streamlines(ctx, w, h, cy, Dpx, xc, C, s.t, fv);
+    street(ctx, xc, cy, Dpx, fv, s.t, C, w, 1); cylinder(ctx, xc, cy, Dpx / 2, C);
+    arrow(ctx, 8, 24, 56, 24, C.water, 3); text(ctx, 'U', 62, 28, C.water, 'left', 13, 600);
+    var sp = 4.5 * Dpx; line(ctx, xc + 0.7 * Dpx + 40, h - 22, xc + 0.7 * Dpx + 40 + sp, h - 22, C.fg, 1.5); text(ctx, 'about 4.5 D', xc + 0.7 * Dpx + 40 + sp / 2, h - 28, C.muted, 'center', 12);
+    text(ctx, 'shedding frequency f = ' + (f < 10 ? f.toFixed(2) : f.toFixed(0)) + ' Hz' + (f > 3 ? '  (animation slowed)' : ''), w - 12, 24, C.fg, 'right', 14, 600);
+  }, null);
+  function setA() {
+    S1.D = logv('s1D'); S1.U = logv('s1U'); $('o1D').innerHTML = fmtLen(S1.D); $('o1U').innerHTML = fmtU(S1.U);
+    var f = fOf(S1.D, S1.U), Re = 1000 * S1.U * S1.D / 1e-3, Rea = 1.2 * S1.U * S1.D / 1.8e-5;
+    $('r1').innerHTML = '<div class="big">f = ' + fmt(f) + ' Hz</div><div>St = 0.2</div><div>period = ' + fmtTime(1 / f) + '</div><div>Re = ' + fmt(Re) + ' in water, ' + fmt(Rea) + ' in air</div>' + (f > 20 && f < 20000 ? '<div>audible: a tone</div>' : '');
+  }
+  on(['s1D', 's1U'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); setlog('s1D', +a[0]); setlog('s1U', +a[1]); setA(); s1.dirty = true; }; });
+  /* ---- scene 2 ---- */
+  var S2 = { f: 0.2, L: 0.1, U: 1 };
+  var s2 = makeBalance('c2', function () {
+    var a = S2.U * S2.f, b = S2.U * S2.U / S2.L, g = function (v) { return clamp((log10(v) + 5) / 10, 0, 1); }, st = S2.f * S2.L / S2.U;
+    return { ratio: st, title: 'St = ' + fmt(st), hi: 'unsteady term is larger', lo: 'convective term is larger',
+      L: { name: 'unsteady U f', txt: fmtSci(a) + ' m/s²', col: 'c1', f: g(a) }, R: { name: 'convective U²/L', txt: fmtSci(b) + ' m/s²', col: 'c2', f: g(b) } };
+  });
+  function setB() {
+    S2.f = logv('s2f'); S2.L = logv('s2L'); S2.U = logv('s2U');
+    $('o2f').innerHTML = fmt(S2.f) + ' Hz'; $('o2L').innerHTML = fmtLen(S2.L); $('o2U').innerHTML = fmtU(S2.U);
+    var st = S2.f * S2.L / S2.U;
+    $('r2').innerHTML = '<div>time to cross L = <span class="c2">' + fmtTime(S2.L / S2.U) + '</span></div><div>period 1/f = <span class="c1">' + fmtTime(1 / S2.f) + '</span></div><div class="big">St = ' + fmt(st) + '</div>';
+  }
+  on(['s2f', 's2L', 's2U'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); setlog('s2f', +a[0]); setlog('s2L', +a[1]); setlog('s2U', +a[2]); setB(); s2.dirty = true; }; });
+  /* ---- scene 3 ---- */
+  var Re3 = 100;
+  function stOf(Re) { return Re < 47 ? 0 : Re < 190 ? 0.198 * (1 - 19.7 / Re) : Re < 3e5 ? 0.2 : 0.24; }
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.1 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, cx0 = wide ? 0.1 * w : 0.1 * w, cy = wide ? 0.5 * h : 0.18 * h, Dpx = (wide ? 0.1 : 0.06) * h, xmax = wide ? 0.5 * w : w, st = stOf(Re3), fv = 1;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, xmax, wide ? h : 0.36 * h); ctx.clip();
+    streamlines(ctx, xmax, h, cy, Dpx, cx0, C, s.t, 1);
+    if (Re3 < 47) { [-1, 1].forEach(function (sg) { ctx.strokeStyle = sg > 0 ? C.c1 : C.c2; ctx.lineWidth = 2.2; for (var q = 0; q < 2; q++) { ctx.beginPath(); ctx.ellipse(cx0 + Dpx * (1.0 + 0.04 * Math.min(Re3, 47)), cy + sg * 0.3 * Dpx, Dpx * (0.55 + 0.012 * Re3) * (1 - 0.4 * q), Dpx * 0.28 * (1 - 0.3 * q), 0, 0, 6.2832); ctx.stroke(); } }); }
+    else if (Re3 < 3e5) street(ctx, cx0, cy, Dpx, fv * (st / 0.2) , s.t, C, xmax, 1);
+    else { for (var q = 0; q < 26; q++) { var x = cx0 + Dpx * 0.6 + ((q * 0.137 + s.t * 0.3) % 1) * (xmax - cx0), y = cy + Math.sin(q * 3.1 + s.t * 5) * Dpx * 0.35 * (0.4 + (x - cx0) / xmax); disc(ctx, x, y, 3 + (q % 3), q % 2 ? C.c1 : C.c2, 0.5); } }
+    cylinder(ctx, cx0, cy, Dpx / 2, C); ctx.restore();
+    text(ctx, Re3 < 47 ? 'steady: two attached eddies' : Re3 < 3e5 ? 'regular vortex shedding' : 'irregular, narrow turbulent wake', 10, wide ? 22 : 0.36 * h - 8, C.fg, 'left', 13, 600);
+    var px0 = wide ? 0.58 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.52 * h, pb = wide ? 0.78 * h : 0.86 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * e / 6.5; }, Y = function (v) { return pb - (pb - pt) * v / 0.3; };
+    [0, 0.1, 0.2, 0.3].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v.toFixed(1), px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [0, 2, 4, 6].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    ctx.beginPath(); for (d = 0; d <= 6.5; d += 0.02) { var yy = Y(stOf(Math.pow(10, d))); if (d === 0) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); }
+    ctx.strokeStyle = C.c3; ctx.lineWidth = 3; ctx.stroke();
+    var le = log10(Re3); line(ctx, X(le), Y(stOf(Re3)), X(le), pb, C.muted, 1, [3, 3]); disc(ctx, X(le), Y(stOf(Re3)), 6, C.fg);
+    text(ctx, 'Strouhal number St (schematic)', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Reynolds number Re = ρUD/μ', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() {
+    Re3 = logv('s3R'); $('o3R').innerHTML = fmt(Re3); var st = stOf(Re3);
+    $('r3').innerHTML = '<div class="big">Re = ' + fmt(Re3) + '</div><div>St ≈ ' + (st === 0 ? 'no shedding' : st.toFixed(2)) + '</div><div>' + (Re3 < 47 ? 'steady wake' : Re3 < 3e5 ? 'periodic shedding' : 'turbulent, St uncertain') + '</div>';
+  }
+  on(['s3R'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('s3R', +b.getAttribute('data-p3')); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
