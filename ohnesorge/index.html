@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ohnesorge Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Ohnesorge Number Tutorial</h1>
+    <p class="lede">The Ohnesorge number applies wherever a liquid breaks up into drops, as in a dripping tap, an inkjet or a spray. Two things compete. <span class="c2">Viscosity</span>, or stickiness, resists the breakup. <span class="c1">Inertia and surface tension</span> drive it. Oh compares them. A small Oh is like water, which breaks easily into drops. A large Oh is like honey, which stretches into long threads and breaks reluctantly into larger drops. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">A thread breaking into drops</h2>
+<p>A thin liquid thread is unstable: surface tension squeezes it where it is narrow, so the neck thins and the thread breaks into drops. Two timescales compete. Inertia and surface tension give the capillary time <span class="c1">t<sub>c</sub> = √(ρD³/σ)</span>, the time in which a neck collapses if only the liquid&#39;s inertia resists. Viscosity slows the collapse, over a viscous time <span class="c2">t<sub>v</sub> = μD/σ</span>. The thread below is shown for liquids from water to honey with a diameter D. Water pinches off quickly, leaving a small satellite drop. Honey stays joined by a long thin thread that thins slowly and breaks reluctantly.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A liquid thread between two drops, thinning and breaking, with a long thread for viscous liquids and a satellite drop for water"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.001,0.001" type="button">Water, 1 mm</button><button class="btn" data-p1="0.08,0.001" type="button">Olive oil</button><button class="btn" data-p1="1.4,0.001" type="button">Glycerol</button><button class="btn" data-p1="10,0.001" type="button">Honey</button><button class="btn" data-p1="0.001,0.00002" type="button">Fine water mist</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1m">Viscosity μ <output id="o1m"></output></label><input id="s1m" type="range" min="-4" max="1.3" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s1D">Thread diameter D <output id="o1D"></output></label><input id="s1D" type="range" min="-4.5" max="-1.8" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the Ohnesorge number</h2>
+<p>The Ohnesorge number is the ratio of the two times:</p><span class="eq">Oh = t<sub>v</sub> / t<sub>c</sub> = (μD/σ) / √(ρD³/σ) = μ / √(ρσD)</span><p>It contains only the liquid properties and the size, and no speed. It is also √We / Re, so it is the combination of the Weber and Reynolds numbers that does not depend on the speed. The balance tips toward viscosity when Oh is above 1, and toward inertia and surface tension when it is below 1. The tilt follows log<sub>10</sub>(Oh).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the viscous time and the capillary time"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="0.001,1000,0.07,0.001" type="button">Water, 1 mm</button><button class="btn" data-p2="0.08,1000,0.07,0.001" type="button">Olive oil</button><button class="btn" data-p2="1.4,1000,0.07,0.001" type="button">Glycerol</button><button class="btn" data-p2="10,1000,0.07,0.001" type="button">Honey</button><button class="btn" data-p2="0.001,1000,0.07,0.00002" type="button">Fine water mist</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2m">Viscosity μ <output id="o2m"></output></label><input id="s2m" type="range" min="-4" max="1.3" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s2r">Density ρ <output id="o2r"></output></label><input id="s2r" type="range" min="2.5" max="4.2" step="0.01" value="3"></div>
+      <div class="ctl"><label for="s2s">Surface tension σ <output id="o2s"></output></label><input id="s2s" type="range" min="-2" max="-0.2" step="0.01" value="-1.14"></div>
+      <div class="ctl"><label for="s2D">Diameter D <output id="o2D"></output></label><input id="s2D" type="range" min="-4.5" max="-1.8" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">Viscosity makes drops harder to break</h2>
+<p>In Step 1 of the Weber tutorial a drop breaks above We of about 12. That holds for low-viscosity liquids. When the liquid is viscous, part of the energy is lost inside the drop, and a larger We is needed. A common fit is <span class="eq" style="padding:2px 8px">We<sub>c</sub> ≈ 12 (1 + 1.077 Oh<sup>1.6</sup>)</span>. The plot shows the fit, and the dot shows the We and Oh you choose. The dot lies above the curve when the drop breaks. Viscous drops also tend to break into a few larger pieces.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A drop in an air stream breaking or surviving, and a plot of the critical Weber number against the Ohnesorge number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="0.003,30" type="button">Water, We = 30</button><button class="btn" data-p3="0.003,5" type="button">Water, We = 5</button><button class="btn" data-p3="3,30" type="button">Viscous, We = 30</button><button class="btn" data-p3="3,300" type="button">Viscous, We = 300</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3O">Ohnesorge number Oh <output id="o3O"></output></label><input id="s3O" type="range" min="-3" max="2" step="0.01" value="-2.5"></div>
+      <div class="ctl"><label for="s3W">Weber number We <output id="o3W"></output></label><input id="s3W" type="range" min="0" max="4" step="0.01" value="1.5"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Oh</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≪ 0.1</td><td>Inertia and surface tension control the breakup. Water-like liquids make fast, clean pinch-off with small satellite drops.</td><td>Water, alcohol, fuel sprays.</td></tr><tr><td>~ 0.1 to 1</td><td>Viscosity starts to slow the pinch-off. Satellite drops disappear and threads lengthen.</td><td>Light oils, a stream of milk.</td></tr><tr><td>≳ 1</td><td>Viscosity dominates. Threads stretch and break reluctantly into larger drops. Drops resist breaking.</td><td>Honey, glycerol, polymer melts, paint.</td></tr></tbody></table></div>
+    <p class="note">The limits are orders of magnitude. The break-up time and the shapes in Step 1 are schematic. The critical Weber number fit is empirical and is best trusted for Oh below about 1 or 2. Oh is sometimes defined with the radius or with the diameter, which changes it by a factor √2, so check the definition. Oh is also called the Z number, and its inverse is the Laplace (or Suratman) number.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  var RHO = 1000, SG = 0.07;
+  var OH = function (mu, D, rho, sg) { return mu / Math.sqrt(rho * sg * D); };
+  var O1 = { mu: 1e-3, D: 1e-3 };
+  function cyc1() { var oh = OH(O1.mu, O1.D, RHO, SG); return 2.6 + 0.9 * clamp(log10(oh) + 2, 0, 4); }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.65 : 0.4; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, oh = OH(O1.mu, O1.D, RHO, SG), cy = h * 0.5, R0 = 0.14 * h, xL = 0.2 * w, xR = 0.8 * w, p = (s.t % cyc1()) / cyc1(), pb = 0.74;
+    var m = 2 + 6 * clamp((log10(oh) + 1) / 2, 0, 1), x, u;
+    var rn = R0 * Math.max(0.5 * Math.pow(1 - Math.min(p / pb, 1), 0.8), 0.06);
+    var rr = function (x) { var u = Math.abs((x - w * 0.5) / (0.3 * w)); return u >= 1 ? R0 : rn + (R0 - rn) * Math.pow(u, m); };
+    ctx.fillStyle = C.fluid; ctx.strokeStyle = C.water; ctx.lineWidth = 2.5; ctx.globalAlpha = 1;
+    function drop(x, r) { ctx.beginPath(); ctx.arc(x, cy, r, 0, 6.2832); ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
+    if (p < pb) {
+      ctx.beginPath(); ctx.moveTo(xL, cy - R0);
+      for (x = xL; x <= xR; x += 3) ctx.lineTo(x, cy - rr(x));
+      ctx.lineTo(xR, cy - R0); ctx.arc(xR, cy, R0, -1.5708, 1.5708, false); ctx.lineTo(xR, cy + R0);
+      for (x = xR; x >= xL; x -= 3) ctx.lineTo(x, cy + rr(x));
+      ctx.lineTo(xL, cy + R0); ctx.arc(xL, cy, R0, 1.5708, 4.7124, false); ctx.closePath();
+      ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    } else {
+      var tt = (p - pb) / (1 - pb);
+      if (oh < 0.3) { drop(xL, R0); drop(xR, R0); drop(w * 0.5, 0.22 * R0 * (1 + 0.1 * Math.sin(s.t * 12))); text(ctx, 'satellite drop', w * 0.5, cy - 0.3 * R0 - 8, C.muted, 'center', 12); }
+      else {
+        var half = 0.3 * w * (1 - 0.85 * tt);
+        drop(xL, R0); drop(xR, R0);
+        line(ctx, xL + R0, cy, xL + R0 + (0.3 * w - R0) * (1 - tt) + 0, cy, C.water, 3);
+        line(ctx, xR - R0, cy, xR - R0 - (0.3 * w - R0) * (1 - tt), cy, C.water, 3);
+      }
+    }
+    var tc = Math.sqrt(RHO * Math.pow(O1.D, 3) / SG), tv = O1.mu * O1.D / SG;
+    text(ctx, 'Oh = ' + fmt(oh), 12, 24, C.fg, 'left', 16, 700);
+    text(ctx, oh < 0.3 ? 'quick pinch-off, small satellite drop' : oh < 3 ? 'slower pinch-off, no satellite' : 'long thin thread, reluctant break', 12, 44, C.muted, 'left', 13);
+    text(ctx, 't_c = ' + fmtTime(tc) + '   t_v = ' + fmtTime(tv), 12, h - 12, C.muted, 'left', 12);
+    text(ctx, 'time →', w - 12, h - 12, C.muted, 'right', 12);
+    ctx.fillStyle = C.c1; ctx.fillRect(12, h - 30, (w - 24) * p, 3);
+  }, null);
+  function setA() {
+    O1.mu = logv('s1m'); O1.D = logv('s1D'); $('o1m').innerHTML = fmtVisc(O1.mu); $('o1D').innerHTML = fmtLen(O1.D);
+    var oh = OH(O1.mu, O1.D, RHO, SG), tc = Math.sqrt(RHO * Math.pow(O1.D, 3) / SG), tv = O1.mu * O1.D / SG;
+    $('r1').innerHTML = '<div>t_c = <span class="c1">' + fmtTime(tc) + '</span></div><div>t_v = <span class="c2">' + fmtTime(tv) + '</span></div><div class="big">Oh = ' + fmt(oh) + '</div><div>break-up time ~ ' + fmtTime(3 * (tc + tv)) + ' (rough)</div>';
+  }
+  on(['s1m', 's1D'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); setlog('s1m', +a[0]); setlog('s1D', +a[1]); setA(); s1.dirty = true; }; });
+  /* ---- scene 2 ---- */
+  var O2 = { mu: 1e-3, D: 1e-3, rho: 1000, sg: 0.07 };
+  var s2 = makeBalance('c2', function () {
+    var tc = Math.sqrt(O2.rho * Math.pow(O2.D, 3) / O2.sg), tv = O2.mu * O2.D / O2.sg, f = function (t) { return clamp((log10(t) + 6) / 8, 0, 1); };
+    return { ratio: tv / tc, title: 'Oh = ' + fmt(tv / tc), hi: 'viscosity is slower: it dominates', lo: 'inertia and surface tension dominate',
+      L: { name: 'viscous time t_v', txt: fmtTime(tv), col: 'c2', f: f(tv) }, R: { name: 'capillary time t_c', txt: fmtTime(tc), col: 'c1', f: f(tc) } };
+  });
+  function setB() {
+    O2.mu = logv('s2m'); O2.D = logv('s2D'); O2.rho = logv('s2r'); O2.sg = logv('s2s');
+    $('o2m').innerHTML = fmtVisc(O2.mu); $('o2D').innerHTML = fmtLen(O2.D); $('o2r').innerHTML = fmtRho(O2.rho); $('o2s').innerHTML = fmtSg(O2.sg);
+    var oh = OH(O2.mu, O2.D, O2.rho, O2.sg);
+    $('r2').innerHTML = '<div class="big">Oh = ' + fmt(oh) + '</div><div>log₁₀ Oh = ' + log10(oh).toFixed(2) + '</div><div>no speed needed</div>';
+  }
+  on(['s2m', 's2D', 's2r', 's2s'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); setlog('s2m', +a[0]); setlog('s2D', +a[1]); setlog('s2r', +a[2]); setlog('s2s', +a[3]); setB(); s2.dirty = true; }; });
+  /* ---- scene 3 ---- */
+  var Oh3 = 0.003, We3 = 30, TC = 3;
+  var Wec = function (oh) { return 12 * (1 + 1.077 * Math.pow(oh, 1.6)); };
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.1 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, wc = Wec(Oh3), brk = We3 > wc, p = (s.t % TC) / TC, k;
+    var cx = wide ? 0.24 * w : 0.5 * w, cy = wide ? 0.5 * h : 0.2 * h, R = (wide ? 0.11 : 0.07) * h, g = clamp(p / 0.45, 0, 1); g = g * g * (3 - 2 * g);
+    var qx = wide ? 0.48 * w : w;
+    for (k = 0; k < 30; k++) disc(ctx, ((k * 0.37 + s.t * 0.22) % 1) * qx, (wide ? 0.08 : 0.04) * h + ((k * 0.61) % 1) * (wide ? 0.84 : 0.34) * h, 1.6, C.water, 0.25);
+    var E = 1 + 0.9 * clamp(We3 / wc, 0, 2) * 0.6 * g + 0.04 * Math.sin(s.t * 7), ay = R * Math.pow(E, 1 / 3), ax = R * Math.pow(E, -2 / 3);
+    var n = brk ? Math.round(clamp(2 + 6 * (We3 / wc - 1) / (1 + Oh3), 2, 12)) : 0;
+    if (!brk || p < 0.5) { ctx.beginPath(); ctx.ellipse(cx, cy, ax, ay, 0, 0, 6.2832); ctx.globalAlpha = 0.9; ctx.fillStyle = C.fluid; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.water; ctx.lineWidth = 2.5; ctx.stroke(); }
+    else { var tt = (p - 0.5) / 0.5; for (k = 0; k < n; k++) { var a = (k + 0.5) / n, r = R * Math.pow(1 / n, 1 / 3) * 1.2; disc(ctx, cx + tt * 0.1 * w * (0.4 + a), cy + (a - 0.5) * 2 * tt * 0.22 * h, r, C.water, 0.85); } }
+    text(ctx, brk ? 'breaks into about ' + n + ' pieces' : 'survives: only oscillates', cx - (wide ? 0.2 * w : 0.4 * w) + 8, (wide ? 0.1 : 0.06) * h + 8, brk ? C.c3 : C.c1, 'left', 13, 600);
+    var px0 = wide ? 0.58 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.44 * h, pb = wide ? 0.78 * h : 0.84 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 3) / 5; }, Y = function (e) { return pb - (pb - pt) * (e - 0.5) / 4; };
+    [1, 2, 3, 4].forEach(function (e) { line(ctx, px0, Y(e), px1, Y(e), C.line, 1); text(ctx, '10' + sup(e), px0 - 6, Y(e) + 4, C.muted, 'right', 11); });
+    [-3, -2, -1, 0, 1, 2].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    ctx.beginPath(); for (d = -3; d <= 2; d += 0.05) { var yy = Y(clamp(log10(Wec(Math.pow(10, d))), 0.5, 4.5)); if (d === -3) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); }
+    ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, 'breaks', X(-2.3), Y(3.2), C.c3, 'center', 13, 600); text(ctx, 'survives', X(0.7), Y(1.4), C.c1, 'center', 13, 600);
+    var mx = X(clamp(log10(Oh3), -3, 2)), my = Y(clamp(log10(We3), 0.5, 4.5)); disc(ctx, mx, my, 7, brk ? C.c3 : C.c1);
+    text(ctx, 'critical We', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Ohnesorge number Oh', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() {
+    Oh3 = logv('s3O'); We3 = logv('s3W'); $('o3O').innerHTML = fmt(Oh3); $('o3W').innerHTML = fmt(We3);
+    var wc = Wec(Oh3);
+    $('r3').innerHTML = '<div class="big">We_c = ' + fmt(wc) + '</div><div>We = ' + fmt(We3) + '</div><div>' + (We3 > wc ? '<span class="c3">We above We_c: breaks</span>' : '<span class="c1">We below We_c: survives</span>') + '</div>';
+  }
+  on(['s3O', 's3W'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); setlog('s3O', +a[0]); setlog('s3W', +a[1]); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
