@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archimedes Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Archimedes Number Tutorial</h1>
+    <p class="lede">The Archimedes number applies wherever particles or drops move through a fluid under gravity, in a settling tank, a fluidised bed or a river. Two things are compared. The <span class="c1">push of buoyancy and weight on a particle</span> is measured against the <span class="c2">stickiness of the fluid around it</span>. For a small Ar, a grain of fine sand sinks slowly through thick fluid, and the sinking is smooth. For a large Ar, a heavy pebble drops quickly and the water swirls around it. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">A particle sinking in a liquid</h2>
+<p>A particle denser than the liquid sinks. Its weight, less the buoyant push of the liquid, is <span class="c1">F<sub>b</sub> = (ρ<sub>p</sub> − ρ<sub>f</sub>) g d³</span> in size. The liquid resists this motion with a force that, for slow flow, depends only on viscosity, and has the scale <span class="c2">F<sub>v</sub> = μ²/ρ<sub>f</sub></span> (this combination has the units of a force). The two arrows use one logarithmic scale. A particle in thick liquid sinks slowly and smoothly, and a heavy particle in water sinks fast, with a swirling wake behind it. The liquid is water-like, with ρ<sub>f</sub> = 1000 kg/m³, and the sinking speed is the terminal speed, found from the balance of weight, buoyancy and drag.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A particle sinking in a liquid column, with a smooth flow around it or a swirling wake behind it, and arrows for the buoyant weight and the viscous force scale"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1e-4,2650,0.001" type="button">Fine sand grain</button><button class="btn" data-p1="1e-3,2650,0.001" type="button">Coarse sand</button><button class="btn" data-p1="1e-2,2650,0.001" type="button">Pebble</button><button class="btn" data-p1="1e-5,2650,0.001" type="button">Silt or clay</button><button class="btn" data-p1="1e-3,7800,1" type="button">Steel ball in oil</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1d">Particle diameter d <output id="o1d"></output></label><input id="s1d" type="range" min="-5.5" max="-1.5" step="0.01" value="-4"></div>
+      <div class="ctl"><label for="s1p">Particle density ρ_p <output id="o1p"></output></label><input id="s1p" type="range" min="3.01" max="4" step="0.01" value="3.42"></div>
+      <div class="ctl"><label for="s1m">Liquid viscosity μ <output id="o1m"></output></label><input id="s1m" type="range" min="-3.5" max="0.5" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the Archimedes number</h2>
+<p>Dividing the two force scales gives</p><span class="eq">Ar = g d³ ρ<sub>f</sub> (ρ<sub>p</sub> − ρ<sub>f</sub>) / μ²</span><p>The left pan is the buoyant weight (ρ<sub>p</sub> − ρ<sub>f</sub>) g d³ and the right pan is the viscous scale μ²/ρ<sub>f</sub>. Ar uses only the properties of the particle and the liquid, and no speed, so you know it before the particle moves. It tells you how fast the particle will end up sinking, in the form of the Reynolds number Re<sub>t</sub> at its terminal speed. The tilt follows log<sub>10</sub>(Ar).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the buoyant weight and the viscous force scale"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1e-4,2650,0.001,1000" type="button">Fine sand grain</button><button class="btn" data-p2="1e-3,2650,0.001,1000" type="button">Coarse sand</button><button class="btn" data-p2="1e-2,2650,0.001,1000" type="button">Pebble</button><button class="btn" data-p2="1e-5,2650,0.001,1000" type="button">Silt or clay</button><button class="btn" data-p2="1e-3,7800,1,1000" type="button">Steel ball in oil</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2d">Particle diameter d <output id="o2d"></output></label><input id="s2d" type="range" min="-5.5" max="-1.5" step="0.01" value="-4"></div>
+      <div class="ctl"><label for="s2p">Particle density ρ_p <output id="o2p"></output></label><input id="s2p" type="range" min="3.01" max="4" step="0.01" value="3.42"></div>
+      <div class="ctl"><label for="s2m">Liquid viscosity μ <output id="o2m"></output></label><input id="s2m" type="range" min="-3.5" max="0.5" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s2r">Liquid density ρ_f <output id="o2r"></output></label><input id="s2r" type="range" min="2.5" max="3.2" step="0.01" value="3"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">From Archimedes to settling speed</h2>
+<p>Setting the drag equal to the buoyant weight gives Ar = ¾ C<sub>D</sub> Re<sub>t</sub>², and this can be solved for the Reynolds number Re<sub>t</sub> = ρ<sub>f</sub> v<sub>t</sub> d/μ of the settling particle. For Ar below about 2 the sinking is in the Stokes regime, with Re<sub>t</sub> = Ar/18, and the flow around the particle is smooth. For Ar above about 3×10⁵ the drag coefficient is nearly constant (C<sub>D</sub> ≈ 0.44), the sinking speed grows only as √d, and the wake is turbulent. In between lies the intermediate range. The plot uses a standard drag correlation for a sphere, and the numbers are approximate.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A sinking particle and a plot of the Reynolds number at terminal speed against the Archimedes number with three regimes"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3A">Archimedes number Ar <output id="o3A"></output></label><input id="s3A" type="range" min="-2" max="8" step="0.01" value="1"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Ar</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>Ar ≲ 2</td><td>Viscosity dominates. The particle sinks slowly at the Stokes speed, and the flow around it is smooth.</td><td>Silt or fine sand in water, drops in oil, aerosol particles in air.</td></tr><tr><td>2 to 3×10⁵</td><td>Intermediate. Inertia and viscosity both matter, and a wake begins to form.</td><td>Sand grains of about 0.1 to 3 mm in water, most fluidised beds.</td></tr><tr><td>≳ 3×10⁵</td><td>Buoyant weight dominates. The particle falls fast, and the water swirls around it.</td><td>Pebbles and gravel in water, large particles in a gas.</td></tr></tbody></table></div>
+    <p class="note">The limits are orders of magnitude, and they use a drag correlation for single smooth spheres in an unbounded liquid. Crowded particles, as in a slurry or a bed, settle more slowly (hindered settling), and irregular particles have larger drag. Some books write the Archimedes number with the particle and liquid densities in a different form, for example as Ga, the Galilei number, Ga = g d³ ρ<sub>f</sub>² / μ² for the case when buoyancy is not included, and Ar = Ga (ρ<sub>p</sub> − ρ<sub>f</sub>)/ρ<sub>f</sub>.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  function CD(Re) { return 24 / Re * (1 + 0.15 * Math.pow(Re, 0.687)) + 0.42 / (1 + 42500 * Math.pow(Re, -1.16)); }
+  function ReT(Ar) { var lo = -8, hi = 8, m, i; for (i = 0; i < 60; i++) { m = (lo + hi) / 2; var Re = Math.pow(10, m); if (0.75 * CD(Re) * Re * Re < Ar) lo = m; else hi = m; } return Math.pow(10, (lo + hi) / 2); }
+  function box(ctx, x0, y0, x1, y1, C) { ctx.fillStyle = C.fluid; ctx.globalAlpha = 0.85; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+  function faller(ctx, s, x0, y0, x1, y1, Re, Vt, C) {
+    var cx = (x0 + x1) / 2, vv = 0.12 + 0.3 * clamp((log10(Vt) + 5) / 6, 0, 1), y = y0 + 20 + ((s.t * vv) % 1) * (y1 - y0 - 40), r = 7, k;
+    if (Re < 1) { for (k = -3; k <= 3; k++) { if (k === 0) continue; ctx.strokeStyle = C.water; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.3; ctx.beginPath(); for (var q = -50; q <= 50; q += 5) { var dx = k * 9 * (1 + 1.4 * Math.exp(-q * q / 1500)); ctx.lineTo(cx + dx + (k > 0 ? 3 : -3), y + q); } ctx.stroke(); ctx.globalAlpha = 1; } }
+    else if (Re > 20) { for (k = 0; k < 14; k++) { var a = s.t * 6 + k * 1.1, t = k / 14; disc(ctx, cx + Math.sin(a) * (4 + 14 * t) * clamp(Math.log10(Re) / 3, 0.4, 1.4), y - 12 - t * 60 * clamp(Math.log10(Re) / 2, 0.5, 1.5), 2.6, C.water, 0.7 * (1 - t)); } }
+    else { for (k = 0; k < 6; k++) { var tq = k / 6; disc(ctx, cx + (k % 2 ? 1 : -1) * (8 + 4 * tq), y - 10 - tq * 20, 2.2, C.water, 0.6 * (1 - tq)); } }
+    disc(ctx, cx, y, r, C.plate, 1); ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, y, r, 0, 6.2832); ctx.stroke();
+  }
+  var A1 = { d: 1e-4, rp: 2650, mu: 1e-3, rf: 1000 };
+  var ArOf = function (a) { return 9.81 * Math.pow(a.d, 3) * a.rf * (a.rp - a.rf) / (a.mu * a.mu); };
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.95 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, Ar = ArOf(A1), Re = ReT(Ar), Vt = Re * A1.mu / (A1.rf * A1.d), Fb = (A1.rp - A1.rf) * 9.81 * Math.pow(A1.d, 3), Fv = A1.mu * A1.mu / A1.rf;
+    var bx0 = wide ? 0.08 * w : 0.3 * w, bx1 = wide ? 0.3 * w : 0.7 * w, by0 = 10, by1 = wide ? h - 14 : 0.58 * h;
+    box(ctx, bx0, by0, bx1, by1, C); faller(ctx, s, bx0, by0, bx1, by1, Re, Vt, C);
+    var x2 = wide ? 0.4 * w : 16, y2 = wide ? 0.2 * h : 0.66 * h, am = (wide ? 0.5 : 0.7) * w, g = function (v) { return clamp((log10(v) + 12) / 10, 0, 1); };
+    arrow(ctx, x2, y2, x2 + 12 + am * g(Fb), y2, C.c1, 4); text(ctx, 'buoyant weight = ' + fmtSci(Fb) + ' N', x2, y2 - 10, C.c1, 'left', 13, 600);
+    arrow(ctx, x2, y2 + 46, x2 + 12 + am * g(Fv), y2 + 46, C.c2, 4); text(ctx, 'viscous scale μ²/ρ = ' + fmtSci(Fv) + ' N', x2, y2 + 36, C.c2, 'left', 13, 600);
+    text(ctx, 'sinking at ' + fmtU(Vt) + ', Re_t = ' + fmt(Re), x2, y2 + 86, C.fg, 'left', 13, 600);
+    text(ctx, Re < 1 ? 'smooth, viscous flow around the particle' : Re > 20 ? 'swirling wake behind the particle' : 'a small wake forming', x2, y2 + 108, C.muted, 'left', 13);
+  }, null);
+  function readA(a, el) { var Ar = ArOf(a), Re = ReT(Ar); el.innerHTML = '<div class="big">Ar = ' + fmt(Ar) + '</div><div>Re_t = ' + fmt(Re) + '</div><div>v_t = ' + fmtU(Re * a.mu / (a.rf * a.d)) + '</div><div>' + (Ar < 2 ? 'Stokes regime' : Ar < 3e5 ? 'intermediate regime' : 'Newton regime') + '</div>'; }
+  function setA() { A1.d = logv('s1d'); A1.rp = logv('s1p'); A1.mu = logv('s1m'); $('o1d').innerHTML = fmtLen(A1.d); $('o1p').innerHTML = fmtRho(A1.rp); $('o1m').innerHTML = fmtVisc(A1.mu); readA(A1, $('r1')); }
+  on(['s1d', 's1p', 's1m'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); setlog('s1d', +a[0]); setlog('s1p', +a[1]); setlog('s1m', +a[2]); setA(); s1.dirty = true; }; });
+  var A2 = { d: 1e-4, rp: 2650, mu: 1e-3, rf: 1000 };
+  var s2 = makeBalance('c2', function () {
+    var Fb = (A2.rp - A2.rf) * 9.81 * Math.pow(A2.d, 3), Fv = A2.mu * A2.mu / A2.rf, g = function (v) { return clamp((log10(v) + 12) / 10, 0, 1); }, Ar = ArOf(A2);
+    return { ratio: Ar, title: 'Ar = ' + fmt(Ar), hi: 'buoyant weight is larger', lo: 'viscous scale is larger',
+      L: { name: 'buoyant weight', txt: fmtSci(Fb) + ' N', col: 'c1', f: g(Fb) }, R: { name: 'viscous μ²/ρ', txt: fmtSci(Fv) + ' N', col: 'c2', f: g(Fv) } };
+  });
+  function setB() { A2.d = logv('s2d'); A2.rp = Math.max(logv('s2p'), 0); A2.mu = logv('s2m'); A2.rf = logv('s2r'); if (A2.rp <= A2.rf) A2.rp = A2.rf * 1.01; $('o2d').innerHTML = fmtLen(A2.d); $('o2p').innerHTML = fmtRho(A2.rp); $('o2m').innerHTML = fmtVisc(A2.mu); $('o2r').innerHTML = fmtRho(A2.rf); readA(A2, $('r2')); }
+  on(['s2d', 's2p', 's2m', 's2r'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); setlog('s2d', +a[0]); setlog('s2p', +a[1]); setlog('s2m', +a[2]); setlog('s2r', +a[3]); setB(); s2.dirty = true; }; });
+  var Ar3 = 10;
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.1 : 0.55; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, Re = ReT(Ar3), d;
+    var bx0 = wide ? 0.06 * w : 0.34 * w, bx1 = wide ? 0.22 * w : 0.66 * w, by1 = wide ? h - 14 : 0.36 * h;
+    box(ctx, bx0, 10, bx1, by1, C); faller(ctx, s, bx0, 10, bx1, by1, Re, Math.pow(10, log10(Re) - 3), C);
+    var px0 = wide ? 0.36 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.46 * h, pb = wide ? 0.78 * h : 0.86 * h;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 2) / 10; }, Y = function (v) { return pb - (pb - pt) * (log10(v) + 3) / 7; };
+    var regs = [[-2, log10(2), 'Stokes', 'c2'], [log10(2), log10(3e5), 'intermediate', 'c3'], [log10(3e5), 8, 'Newton', 'c1']];
+    regs.forEach(function (r) { ctx.globalAlpha = 0.1; ctx.fillStyle = C[r[3]]; ctx.fillRect(X(r[0]), pt, X(r[1]) - X(r[0]), pb - pt); ctx.globalAlpha = 1; text(ctx, r[2], (X(r[0]) + X(r[1])) / 2, pt + 16, C[r[3]], 'center', 12, 600); });
+    [0.001, 0.1, 10, 1000].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '', px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [-2, 0, 2, 4, 6, 8].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    ctx.beginPath(); for (d = -2; d <= 8; d += 0.05) { var yy = Y(ReT(Math.pow(10, d))); if (d === -2) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.fg; ctx.lineWidth = 3; ctx.stroke();
+    var le = log10(Ar3); line(ctx, X(le), Y(Re), X(le), pb, C.muted, 1, [3, 3]); disc(ctx, X(le), Y(Re), 7, C.c1);
+    text(ctx, 'Reynolds number at terminal speed Re_t', px0, pt - 12, C.muted, 'left', 12); text(ctx, 'Archimedes number Ar', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+  }, null);
+  function setC() { Ar3 = logv('s3A'); $('o3A').innerHTML = fmt(Ar3); var Re = ReT(Ar3); $('r3').innerHTML = '<div class="big">Re_t = ' + fmt(Re) + '</div><div>' + (Ar3 < 2 ? 'Stokes: Re_t = Ar/18 = ' + fmt(Ar3 / 18) : Ar3 < 3e5 ? 'intermediate regime' : 'Newton regime: C_D ≈ 0.44') + '</div><div>C_D = ' + fmt(CD(Re)) + '</div>'; }
+  on(['s3A'], setC, s3);
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
