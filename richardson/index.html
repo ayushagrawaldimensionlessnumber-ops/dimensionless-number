@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Richardson Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Richardson Number Tutorial</h1>
+    <p class="lede">The Richardson number applies wherever liquid or gas layers of different density slide over each other, as in a lake, an estuary, the atmosphere or a stirred cup. Two things compete. The <span class="c2">flow</span> tries to mix the layers. The <span class="c1">difference in density</span> tries to keep them apart. Ri compares them. When Ri is small, the flow is strong enough to mix everything, like stirring cream into coffee. When Ri is large, the layers stay separate, like oil floating on water or warm water lying on cold in a lake. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">Layers sliding over each other</h2>
+<p>Think of a light liquid lying on top of a heavy one, with the top layer sliding to the right and the bottom to the left. The shear tries to stir the layers together: a small wave on the interface is stretched, and it rolls up into billows (the Kelvin–Helmholtz instability). Gravity resists: lifting heavy liquid into the light layer costs <span class="c1">buoyancy energy g(Δρ/ρ)L</span> per unit mass, and the shear flow supplies <span class="c2">kinetic energy of order U²</span>. When the shear wins, the billows grow and the layers mix. When stratification wins, the interface only ripples. The sliders set U, the relative density difference Δρ/ρ and the layer thickness L. This is a sketch to show the idea, and the actual growth rate depends on the velocity and density profiles.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A light layer above a heavy layer moving in opposite directions, with an interface that rolls up into billows or stays rippled"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.5,0.001,1" type="button">Fast wind over a lake</button><button class="btn" data-p1="0.05,0.003,1" type="button">River meeting the sea</button><button class="btn" data-p1="0.02,0.02,1" type="button">Salt water under fresh</button><button class="btn" data-p1="0.2,0.0005,1" type="button">Cream in coffee, stirred</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1U">Velocity difference U <output id="o1U"></output></label><input id="s1U" type="range" min="-2" max="0.7" step="0.01" value="-0.3"></div>
+      <div class="ctl"><label for="s1g">Density difference Δρ/ρ <output id="o1g"></output></label><input id="s1g" type="range" min="-4" max="-0.3" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s1L">Layer thickness L <output id="o1L"></output></label><input id="s1L" type="range" min="-2" max="1.3" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the Richardson number</h2>
+<p>Dividing the two energies gives</p><span class="eq">Ri = g (Δρ/ρ) L / U²</span><p>The left pan is the stratification term g(Δρ/ρ)L, which resists mixing, and the right pan is the shear term U², which causes it. The balance tips toward stratification when Ri is above 1 and toward shear when Ri is below 1. In real shear layers the critical value is about 1/4. A stratified shear flow is stable if Ri is above 1/4 everywhere (the Miles–Howard theorem), and below 1/4 it can become unstable. The tilt follows log<sub>10</sub>(Ri).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the stratification term and the shear term"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="0.5,0.001,1" type="button">Fast wind over a lake</button><button class="btn" data-p2="0.05,0.003,1" type="button">River meeting the sea</button><button class="btn" data-p2="0.02,0.02,1" type="button">Salt water under fresh</button><button class="btn" data-p2="0.2,0.0005,1" type="button">Cream in coffee, stirred</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2U">Velocity difference U <output id="o2U"></output></label><input id="s2U" type="range" min="-2" max="0.7" step="0.01" value="-0.3"></div>
+      <div class="ctl"><label for="s2g">Density difference Δρ/ρ <output id="o2g"></output></label><input id="s2g" type="range" min="-4" max="-0.3" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s2L">Layer thickness L <output id="o2L"></output></label><input id="s2L" type="range" min="-2" max="1.3" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">Mixed or layered?</h2>
+<p>The tank holds light liquid (green dots) above heavy liquid (magenta dots), with a stirring strength that is set by the shear. The particles jump about vertically with a strength that falls rapidly once Ri rises above about 1/4. For small Ri the two liquids mix, as when cream is stirred into coffee. For large Ri they stay in layers, as with oil floating on water or warm water lying on cold water in a lake. The plot shows the schematic mixing strength against Ri, with the critical value 1/4 marked. Real mixing is also affected by turbulence and by waves, and the curve is only a guide.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="Particles of two liquids in a tank that mix for small Richardson number and stay in layers for large Richardson number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="0.02" type="button">Ri = 0.02</button><button class="btn" data-p3="0.25" type="button">Ri = 0.25</button><button class="btn" data-p3="1" type="button">Ri = 1</button><button class="btn" data-p3="10" type="button">Ri = 10</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3R">Richardson number Ri <output id="o3R"></output></label><input id="s3R" type="range" min="-2" max="1.5" step="0.01" value="-1"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Ri</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 0.25</td><td>Shear wins. Billows form and the layers mix.</td><td>Strong wind over the lake surface, a stirred coffee, a fast river over salt water.</td></tr><tr><td>0.25 to 1</td><td>Marginal. Mixing comes in bursts, and layers partly survive.</td><td>The ocean thermocline in a storm, a smokestack plume in a light wind.</td></tr><tr><td>> 1</td><td>Stratification wins. The layers stay separate, and mixing is weak.</td><td>Oil on water, warm water over cold in a calm lake, fog layers on a still night.</td></tr></tbody></table></div>
+    <p class="note">The critical value 1/4 applies to the gradient Richardson number, Ri = N²/(dU/dz)², in a continuously stratified shear flow, where N² = −(g/ρ)(dρ/dz). Below 1/4 turbulence can start, and it can be kept up to values around 1 once it exists. The bulk Richardson number used here, with L and U as the thickness and velocity difference of the layer, is an estimate of the same ratio. The Froude number is related to Ri by Fr = 1/√Ri.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  var R1 = { U: 0.5, g: 1e-3, L: 1 };
+  var RiOf = function (a) { return 9.81 * a.g * a.L / (a.U * a.U); };
+  function mixWord(Ri) { return Ri < 0.25 ? '<span class="c2">Ri < 1/4: billows grow, layers mix</span>' : Ri < 1 ? 'marginal: mixing in bursts' : '<span class="c1">Ri large: layers stay separate</span>'; }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.7 : 0.42; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, Ri = RiOf(R1), lam = 0.25 * w, k = 6.2832 / lam, yi = h * 0.5, tc = s.t % 6, c, k0 = 0.1 / k, x, th;
+    if (Ri < 0.25) { var rate = 0.9 + 2.2 * (1 - Ri / 0.25); c = Math.min(k0 * Math.exp(rate * tc), 1.7 / k); } else c = k0 * (1 + 0.6 * Math.sin(s.t * (1.5 + Math.log10(Ri + 1) * 2)));
+    ctx.fillStyle = C.c1; ctx.globalAlpha = 0.16; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.moveTo(-lam, h);
+    for (th = -lam; th <= w + lam; th += 2) ctx.lineTo(th + c * Math.sin(k * th), yi - c * Math.cos(k * th) + 0 * th);
+    ctx.lineTo(w + lam, h); ctx.closePath(); ctx.fillStyle = C.c2; ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); for (th = -lam; th <= w + lam; th += 2) { var xx = th + c * Math.sin(k * th), yy = yi - c * Math.cos(k * th); if (th === -lam) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); } ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.stroke();
+    arrow(ctx, 12, h * 0.16, 12 + 0.12 * w, h * 0.16, C.c1, 4); text(ctx, 'light layer, U/2', 18 + 0.12 * w, h * 0.16 + 4, C.c1, 'left', 12, 600);
+    arrow(ctx, 12 + 0.12 * w, h * 0.86, 12, h * 0.86, C.c2, 4); text(ctx, 'heavy layer, U/2', 18 + 0.12 * w, h * 0.86 + 4, C.c2, 'left', 12, 600);
+    text(ctx, 'Ri = ' + fmt(Ri), w - 12, 26, C.fg, 'right', 18, 700); text(ctx, Ri < 0.25 ? 'billows grow' : 'interface only ripples', w - 12, 46, C.muted, 'right', 13);
+    text(ctx, 'buoyancy g(Δρ/ρ)L = ' + fmtSci(9.81 * R1.g * R1.L) + ' m²/s²', 12, h - 30, C.c1, 'left', 12, 600); text(ctx, 'shear U² = ' + fmtSci(R1.U * R1.U) + ' m²/s²', 12, h - 12, C.c2, 'left', 12, 600);
+  }, null);
+  function setA() { R1.U = logv('s1U'); R1.g = logv('s1g'); R1.L = logv('s1L'); $('o1U').innerHTML = fmtU(R1.U); $('o1g').innerHTML = fmtSci(R1.g); $('o1L').innerHTML = fmtLen(R1.L); var Ri = RiOf(R1); $('r1').innerHTML = '<div class="big">Ri = ' + fmt(Ri) + '</div><div>' + mixWord(Ri) + '</div>'; }
+  on(['s1U', 's1g', 's1L'], setA, s1);
+  function setR(p, a) { setlog(p + 'U', +a[2]); setlog(p + 'g', +a[1]); setlog(p + 'L', +a[0] > 0 ? Math.sqrt(1) : 1); }
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); var Ri = +a[0]; var U = 1, g = +a[1]; var L = Ri * U * U / (9.81 * g); setlog('s1U', U); setlog('s1g', g); setlog('s1L', L); setA(); s1.dirty = true; }; });
+  var R2 = { U: 0.5, g: 1e-3, L: 1 };
+  var s2 = makeBalance('c2', function () {
+    var a = 9.81 * R2.g * R2.L, b = R2.U * R2.U, f = function (v) { return clamp((log10(v) + 6) / 9, 0, 1); }, Ri = a / b;
+    return { ratio: Ri, title: 'Ri = ' + fmt(Ri), hi: 'stratification is larger: layers', lo: 'shear is larger: mixing',
+      L: { name: 'stratification g(Δρ/ρ)L', txt: fmtSci(a) + ' m²/s²', col: 'c1', f: f(a) }, R: { name: 'shear U²', txt: fmtSci(b) + ' m²/s²', col: 'c2', f: f(b) } };
+  });
+  function setB() { R2.U = logv('s2U'); R2.g = logv('s2g'); R2.L = logv('s2L'); $('o2U').innerHTML = fmtU(R2.U); $('o2g').innerHTML = fmtSci(R2.g); $('o2L').innerHTML = fmtLen(R2.L); var Ri = RiOf(R2); $('r2').innerHTML = '<div class="big">Ri = ' + fmt(Ri) + '</div><div>Fr = 1/√Ri = ' + fmt(1 / Math.sqrt(Ri)) + '</div><div>' + mixWord(Ri) + '</div>'; }
+  on(['s2U', 's2g', 's2L'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); var Ri = +a[0], U = 1, g = +a[1], L = Ri * U * U / (9.81 * g); setlog('s2U', U); setlog('s2g', g); setlog('s2L', L); setB(); s2.dirty = true; }; });
+  var Ri3 = 0.1, Mix = function (Ri) { return 1 / (1 + Math.pow(Ri / 0.25, 3)); };
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.1 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, k, d, bx0 = 8, bx1 = wide ? 0.42 * w : w - 8, by0 = 8, by1 = wide ? h - 8 : 0.4 * h, N = 120;
+    if (!s.pp || s.reset) { s.pp = []; for (k = 0; k < N; k++) { var top = k < N / 2; s.pp.push({ x: rnd(), y: top ? 0.02 + 0.46 * rnd() : 0.52 + 0.46 * rnd(), top: top, vy: 0 }); } s.reset = false; s.t0 = s.t; }
+    if (s.t - s.t0 > 14) s.reset = true;
+    var M = Mix(Ri3);
+    if (s.playing) s.pp.forEach(function (q) { q.vy += (rnd() - 0.5) * 0.9 * M * 0.016 * 9 - q.vy * 0.05; q.y += q.vy * 0.016 * 3 * 0.9; var eq = q.top ? 0.24 : 0.76; q.y += (eq - q.y) * 0.0006 * (1 - M); if (q.y < 0.02) { q.y = 0.02; q.vy = Math.abs(q.vy); } if (q.y > 0.98) { q.y = 0.98; q.vy = -Math.abs(q.vy); } q.x = (q.x + (q.top ? 1 : -1) * 0.0012) % 1; if (q.x < 0) q.x += 1; });
+    ctx.fillStyle = C.fluid; ctx.globalAlpha = 0.7; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+    var wrong = 0; s.pp.forEach(function (q) { disc(ctx, bx0 + q.x * (bx1 - bx0), by0 + q.y * (by1 - by0), 3.2, q.top ? C.c1 : C.c2, 0.9); if (q.top && q.y > 0.5 || !q.top && q.y < 0.5) wrong++; });
+    s.mixed = wrong / N;
+    text(ctx, 'mixed fraction: ' + Math.min(100, Math.round(200 * s.mixed)) + '%  (100% = fully mixed)', bx0 + 6, by1 - 8, C.fg, 'left', 12, 600);
+    var px0 = wide ? 0.54 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.5 * h, pb = wide ? 0.78 * h : 0.86 * h;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 2) / 3.5; }, Y = function (v) { return pb - (pb - pt) * v; };
+    [0, 0.5, 1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '', px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [-2, -1, 0, 1].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    line(ctx, X(log10(0.25)), pt, X(log10(0.25)), pb, C.c3, 1.5, [5, 4]); text(ctx, '1/4', X(log10(0.25)), pt - 6, C.c3, 'center', 12, 600);
+    ctx.beginPath(); for (d = -2; d <= 1.5; d += 0.03) { var yy = Y(Mix(Math.pow(10, d))); if (d === -2) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.stroke();
+    var le = log10(Ri3); line(ctx, X(le), Y(M), X(le), pb, C.muted, 1, [3, 3]); disc(ctx, X(le), Y(M), 7, C.fg);
+    text(ctx, 'mixing strength (schematic)', px0, pt - 24, C.muted, 'left', 12); text(ctx, 'Richardson number Ri', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+  }, null);
+  function setC() { Ri3 = logv('s3R'); $('o3R').innerHTML = fmt(Ri3); s3.reset = true; $('r3').innerHTML = '<div class="big">Ri = ' + fmt(Ri3) + '</div><div>' + mixWord(Ri3) + '</div><div>mixing strength ≈ ' + Mix(Ri3).toFixed(2) + '</div>'; }
+  on(['s3R'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('s3R', +b.getAttribute('data-p3')); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
