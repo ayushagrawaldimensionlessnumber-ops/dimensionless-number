@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capillary Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Capillary Number Tutorial</h1>
+    <p class="lede">The capillary number applies wherever one liquid pushes against another inside small spaces, such as oil in the pores of rock, ink in a printer nozzle or liquid in a sponge. Two things compete. The <span class="c1">drag of the moving liquid</span> pulls on a blob of the other liquid. <span class="c2">Surface tension</span> holds the blob together and keeps it stuck. Ca compares them. When Ca is small, surface tension wins and keeps the droplets stuck, like oil trapped in the tiny holes of a sponge. When Ca is large, the moving liquid pushes the interface around and drags the droplets along. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">Oil trapped in a pore</h2>
+<p>Water is pushed through a rock pore with a narrow throat, and a blob of oil sits in the pore. The moving water drags on the oil with a viscous force <span class="c1">F<sub>v</sub> ~ μUL</span>, where μ is the viscosity, U the speed and L the size of the pore. Surface tension acts along the edge of the blob, <span class="c2">F<sub>σ</sub> ~ σL</span>, and resists squeezing the oil through the throat. The two arrows at the top show μU and σ on one logarithmic scale. When viscous drag is too weak, the blob only bulges into the throat and stops. When it is strong enough, the blob is pushed through and carried away. The bar at the bottom marks a typical limit of about Ca = 3×10⁻⁵ for this pore.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Oil blob in a pore with a narrow throat, pushed by flowing water, with arrows for viscous drag and surface tension and a bar for the capillary number"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.001,3.5e-6,0.03" type="button">Waterflood</button><button class="btn" data-p1="0.001,1e-3,0.03" type="button">Very fast flow</button><button class="btn" data-p1="0.05,3.5e-6,0.03" type="button">Polymer flood</button><button class="btn" data-p1="0.001,3.5e-6,1e-4" type="button">Surfactant (low σ)</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1m">Liquid viscosity μ <output id="o1m"></output></label><input id="s1m" type="range" min="-4" max="1" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s1U">Flow speed U <output id="o1U"></output></label><input id="s1U" type="range" min="-8" max="0" step="0.01" value="-5.456"></div>
+      <div class="ctl"><label for="s1s">Surface tension σ <output id="o1s"></output></label><input id="s1s" type="range" min="-4" max="-0.7" step="0.01" value="-1.52"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the capillary number</h2>
+<p>Dividing the viscous force scale by the surface tension force scale, the length L cancels:</p><span class="eq">Ca = F<sub>v</sub> / F<sub>σ</sub> = μUL / σL = μU / σ</span><p>Both sides now have the units of a force per length (N/m). The balance tips toward viscous drag when Ca is above 1, and toward surface tension when it is below 1. In real porous media the interesting range is far below 1, at Ca of 10⁻⁷ to 10⁻³, so the pointer on the balance sits at a very small number. The tilt follows log<sub>10</sub>(Ca).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing viscous drag and surface tension"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="0.001,3.5e-6,0.03" type="button">Waterflood</button><button class="btn" data-p2="0.001,1e-3,0.03" type="button">Very fast flow</button><button class="btn" data-p2="0.05,3.5e-6,0.03" type="button">Polymer flood</button><button class="btn" data-p2="0.001,3.5e-6,1e-4" type="button">Surfactant (low σ)</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2m">Liquid viscosity μ <output id="o2m"></output></label><input id="s2m" type="range" min="-4" max="1" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s2U">Flow speed U <output id="o2U"></output></label><input id="s2U" type="range" min="-8" max="0" step="0.01" value="-5.456"></div>
+      <div class="ctl"><label for="s2s">Surface tension σ <output id="o2s"></output></label><input id="s2s" type="range" min="-4" max="-0.7" step="0.01" value="-1.52"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">How much oil stays behind</h2>
+<p>A rock is full of pores of different sizes, so the trapped blobs do not all release at once. Raise Ca, either by pushing faster, by using a more viscous liquid or by lowering the surface tension with a surfactant, and more blobs are mobilised. The curve is a typical shape from laboratory floods and is only schematic: little oil is released below Ca of about 10⁻⁵, and most of it is released by about 10⁻³. This is why oil recovery methods change the viscosity (polymer) or the surface tension (surfactant) instead of only pumping faster.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A rock sample with grains and trapped oil blobs, and a curve of trapped oil against the capillary number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="0.001,3.5e-6,0.03" type="button">Waterflood</button><button class="btn" data-p3="0.001,1e-3,0.03" type="button">Very fast flow</button><button class="btn" data-p3="0.05,3.5e-6,0.03" type="button">Polymer flood</button><button class="btn" data-p3="0.001,3.5e-6,1e-4" type="button">Surfactant (low σ)</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3m">Liquid viscosity μ <output id="o3m"></output></label><input id="s3m" type="range" min="-4" max="1" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="s3U">Flow speed U <output id="o3U"></output></label><input id="s3U" type="range" min="-8" max="0" step="0.01" value="-5.456"></div>
+      <div class="ctl"><label for="s3s">Surface tension σ <output id="o3s"></output></label><input id="s3s" type="range" min="-4" max="-0.7" step="0.01" value="-1.52"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Ca</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≲ 10⁻⁵</td><td>Surface tension dominates. Droplets and oil blobs stay stuck.</td><td>Oil in rock after an ordinary waterflood (Ca about 10⁻⁷ to 10⁻⁶), oil in a wet sponge.</td></tr><tr><td>10⁻⁵ to 10⁻³</td><td>Blobs start to move, and more of them move as Ca rises.</td><td>Polymer or surfactant floods, flow through filters and soils.</td></tr><tr><td>≳ 10⁻³</td><td>Viscous drag dominates. The moving liquid pushes the interface around.</td><td>Coating and printing, liquid films, bubbles pushed through narrow tubes.</td></tr></tbody></table></div>
+    <p class="note">The limits are orders of magnitude. They depend on the pore shape, on how strongly the liquid wets the walls and on the viscosity ratio between the two liquids. The capillary number built with the viscosity of the displacing liquid is the usual choice in oil recovery. Its definition can include a contact angle, as Ca = μU cosθ / σ in some books.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* ---------- Scene 1: oil blob in a pore ---------- */
+  var CAC = 3e-5;
+  var K1 = { mu: 1e-3, U: 3.5e-6, sg: 0.03 };
+  function caOf(k) { return k.mu * k.U / k.sg; }
+  function lay1(w, h) {
+    var wide = w >= 520, hh = (wide ? 0.12 : 0.075) * h;
+    return { hh: hh, ht: 0.32 * hh, cy: (wide ? 0.40 : 0.33) * h, x0: 0.03 * w, x1: 0.97 * w, a0: 0.40 * w, a1: 0.47 * w, a2: 0.62 * w, a3: 0.69 * w };
+  }
+  function halfH(L, x) {
+    if (x <= L.a0 || x >= L.a3) return L.hh;
+    if (x < L.a1) return L.hh + (L.ht - L.hh) * (x - L.a0) / (L.a1 - L.a0);
+    if (x <= L.a2) return L.ht;
+    return L.ht + (L.hh - L.ht) * (x - L.a2) / (L.a3 - L.a2);
+  }
+  function chanPath(ctx, L) {
+    var x;
+    ctx.beginPath(); ctx.moveTo(L.x0, L.cy - halfH(L, L.x0));
+    for (x = L.x0; x <= L.x1; x += 3) ctx.lineTo(x, L.cy - halfH(L, x));
+    for (x = L.x1; x >= L.x0; x -= 3) ctx.lineTo(x, L.cy + halfH(L, x));
+    ctx.closePath();
+  }
+  function spd1() { return 15 * Math.pow(10, 0.22 * (log10(K1.U) + 7)); }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.9 : 0.45; }, draw1, function (s, dt) {
+    var L = lay1(s.w, s.h), sp = spd1(), rc = caOf(K1) / CAC, k, rest = L.a0 - 0.2 * L.hh;
+    if (s.xf === undefined) { s.xf = rest; s.go = false; }
+    if (!s.go) {
+      if (rc < 1) { var tg = rest + (L.a0 + 0.9 * (L.a1 - L.a0) - rest) * Math.sqrt(rc); s.xf += (tg - s.xf) * Math.min(1, dt * 3); }
+      else s.xf += 30 * Math.min(4, Math.sqrt(rc)) * dt;
+      if (s.xf >= L.a1) s.go = true;
+    } else {
+      s.xf += (45 + sp * 1.2) * dt;
+      if (s.xf - 0.28 * s.w > L.x1 + 10) { s.go = false; s.xf = rest; }
+    }
+    for (k = 0; k < s.dots.length; k++) {
+      var q = s.dots[k], px = L.x0 + q.x * (L.x1 - L.x0);
+      q.x += sp * (L.hh / halfH(L, px)) * dt / (L.x1 - L.x0); if (q.x > 1) q.x -= 1;
+    }
+  });
+  s1.dots = dotsInit(70);
+  function draw1(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, L = lay1(w, h), x, k, ca = caOf(K1);
+    var Lb = 0.28 * w, xf = s.xf === undefined ? L.a0 - 0.2 * L.hh : s.xf, xr = xf - Lb, e = 0.8 * L.hh;
+    ctx.globalAlpha = 0.35; ctx.fillStyle = C.plate; ctx.fillRect(L.x0, L.cy - L.hh - 16, L.x1 - L.x0, 2 * L.hh + 32); ctx.globalAlpha = 1;
+    chanPath(ctx, L); ctx.fillStyle = C.stage; ctx.fill(); ctx.globalAlpha = 0.85; ctx.fillStyle = C.fluid; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.stroke();
+    for (k = 0; k < s.dots.length; k++) {
+      var q = s.dots[k], px = L.x0 + q.x * (L.x1 - L.x0);
+      if (px > xr - 3 && px < xf + 3) continue;
+      disc(ctx, px, L.cy + (q.e - 0.5) * 2 * 0.85 * halfH(L, px), 2.3, C.water, 0.7);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(L.x0, 0, L.x1 - L.x0, h); ctx.clip();
+    ctx.beginPath();
+    var tt = function (x) { var u = clamp(Math.min((x - xr) / e, (xf - x) / e, 1), 0, 1); return 0.9 * halfH(L, x) * Math.sqrt(1 - Math.pow(1 - u, 2)); };
+    for (x = xr; x <= xf; x += 2) { if (x === xr) ctx.moveTo(x, L.cy - tt(x)); else ctx.lineTo(x, L.cy - tt(x)); }
+    for (x = xf; x >= xr; x -= 2) ctx.lineTo(x, L.cy + tt(x));
+    ctx.closePath(); ctx.globalAlpha = 0.95; ctx.fillStyle = C.oil; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+    if (xr > L.x0 + 20 && xf < L.x1) text(ctx, 'oil', (xr + Math.min(xf, L.a0)) / 2, L.cy + 4, C.fg, 'center', 13, 600);
+    text(ctx, 'water flows →', L.x0 + 4, L.cy + L.hh + 34, C.muted, 'left', 12);
+    text(ctx, 'pore throat', (L.a1 + L.a2) / 2, L.cy + L.hh + 34, C.muted, 'center', 12);
+    // the two stresses, same log scale
+    var fv = clamp((log10(K1.mu * K1.U) + 11) / 10, 0, 1), fs = clamp((log10(K1.sg) + 11) / 10, 0, 1), am = 0.3 * w;
+    arrow(ctx, 12, 20, 12 + 12 + am * fv, 20, C.c1, 4);
+    text(ctx, 'viscous drag  μU = ' + fmtSci(K1.mu * K1.U) + ' N/m', 12 + 22 + am * fv, 24, C.c1, 'left', 12, 600);
+    arrow(ctx, 12, 44, 12 + 12 + am * fs, 44, C.c2, 4);
+    text(ctx, 'surface tension  σ = ' + fmtSg(K1.sg), 12 + 22 + am * fs, 48, C.c2, 'left', 12, 600);
+    // Ca bar
+    var bx0 = 0.07 * w, bx1 = 0.93 * w, by = h - 34, X = function (v) { return bx0 + (bx1 - bx0) * (log10(v) + 9) / 8; };
+    ctx.globalAlpha = 0.45; ctx.fillStyle = C.c2; ctx.fillRect(X(1e-9), by, X(CAC) - X(1e-9), 12);
+    ctx.fillStyle = C.c1; ctx.globalAlpha = 0.6; ctx.fillRect(X(CAC), by, X(1e-1) - X(CAC), 12); ctx.globalAlpha = 1;
+    text(ctx, 'oil stays trapped', (X(1e-9) + X(CAC)) / 2, by + 9, C.fg, 'center', 11, 600);
+    text(ctx, 'oil moves', (X(CAC) + X(1e-1)) / 2, by + 9, C.fg, 'center', 11, 600);
+    [-9, -7, -5, -3, -1].forEach(function (e10) { line(ctx, X(Math.pow(10, e10)), by - 2, X(Math.pow(10, e10)), by + 14, C.fg, 1); text(ctx, '10' + sup(e10), X(Math.pow(10, e10)), by + 28, C.muted, 'center', 11); });
+    var mx = X(clamp(ca, 1e-9, 1e-1)); arrow(ctx, mx, by - 26, mx, by - 3, C.fg, 3);
+    text(ctx, 'Ca', mx, by - 32, C.fg, 'center', 12, 600);
+  }
+  function setA() {
+    K1.mu = logv('s1m'); K1.U = logv('s1U'); K1.sg = logv('s1s');
+    $('o1m').innerHTML = fmtVisc(K1.mu); $('o1U').innerHTML = fmtU(K1.U); $('o1s').innerHTML = fmtSg(K1.sg);
+    var ca = caOf(K1);
+    $('r1').innerHTML = '<div class="big">Ca = ' + fmtSci(ca) + '</div><div>' + (ca < CAC ? '<span class="c2">surface tension wins: the oil stays stuck</span>' : '<span class="c1">viscous drag wins: the oil is pushed through</span>') + '</div>';
+  }
+  on(['s1m', 's1U', 's1s'], setA, s1);
+  function setSliders(pfx, a) { setlog(pfx + 'm', +a[0]); setlog(pfx + 'U', +a[1]); setlog(pfx + 's', +a[2]); }
+  press('[data-p1]', function (b) { return function () { setSliders('s1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+
+  /* ---------- Scene 2: balance ---------- */
+  var K2 = { mu: 1e-3, U: 3.5e-6, sg: 0.03 };
+  var f2 = function (v) { return clamp((log10(v) + 10) / 9, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var ca = caOf(K2);
+    return { ratio: ca, title: 'Ca = ' + fmtSci(ca), hi: 'viscous drag is larger', lo: 'surface tension is larger',
+      L: { name: 'viscous drag', txt: 'μU = ' + fmtSci(K2.mu * K2.U) + ' N/m', col: 'c1', f: f2(K2.mu * K2.U) },
+      R: { name: 'surface tension', txt: 'σ = ' + fmtSg(K2.sg), col: 'c2', f: f2(K2.sg) } };
+  });
+  function setB() {
+    K2.mu = logv('s2m'); K2.U = logv('s2U'); K2.sg = logv('s2s');
+    $('o2m').innerHTML = fmtVisc(K2.mu); $('o2U').innerHTML = fmtU(K2.U); $('o2s').innerHTML = fmtSg(K2.sg);
+    var ca = caOf(K2);
+    $('r2').innerHTML = '<div>μU = <span class="c1">' + fmtSci(K2.mu * K2.U) + ' N/m</span></div><div>σ = <span class="c2">' + fmtSg(K2.sg) + '</span></div><div class="big">Ca = ' + fmtSci(ca) + '</div><div>log₁₀ Ca = ' + log10(ca).toFixed(2) + '</div>';
+  }
+  on(['s2m', 's2U', 's2s'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setSliders('s2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+
+  /* ---------- Scene 3: many pores, capillary desaturation ---------- */
+  var K3 = { mu: 1e-3, U: 3.5e-6, sg: 0.03 };
+  function trapped(ca) { return clamp(1 - (log10(ca) + 5) / 2, 0, 1); }
+  var NG = 90, grains = [], gang = [], i3;
+  for (i3 = 0; i3 < 80; i3++) grains.push({ u: rnd(), v: rnd(), r: 0.05 + 0.05 * rnd() });
+  var perm = []; for (i3 = 0; i3 < NG; i3++) perm.push(i3);
+  for (i3 = NG - 1; i3 > 0; i3--) { var jj = Math.floor(rnd() * (i3 + 1)), tmp = perm[i3]; perm[i3] = perm[jj]; perm[jj] = tmp; }
+  for (i3 = 0; i3 < NG; i3++) gang.push({ u: 0.04 + 0.92 * rnd(), v: 0.04 + 0.92 * rnd(), r: 0.014 + 0.012 * rnd(), thr: Math.pow(10, -5 + 2 * (perm[i3] + 0.5) / NG), a: 1 });
+  function lay3(w, h) {
+    if (w >= 520) return { sx: 10, sy: 10, sw: 0.5 * w, sh: h - 20, px0: 0.6 * w, px1: w - 18, pt: 0.1 * h, pb: 0.78 * h };
+    return { sx: 10, sy: 10, sw: w - 20, sh: 0.42 * h, px0: 0.14 * w, px1: w - 16, pt: 0.55 * h, pb: 0.86 * h };
+  }
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.15 : 0.55; }, draw3, function (s, dt) {
+    var ca = caOf(K3);
+    gang.forEach(function (g) { g.a += ((g.thr > ca ? 1 : 0) - g.a) * Math.min(1, dt * 2.5); });
+  });
+  function draw3(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, L = lay3(w, h), ca = caOf(K3);
+    if (!s.playing) gang.forEach(function (g) { g.a = g.thr > ca ? 1 : 0; });
+    ctx.save(); ctx.beginPath(); ctx.rect(L.sx, L.sy, L.sw, L.sh); ctx.clip();
+    ctx.fillStyle = C.fluid; ctx.globalAlpha = 0.85; ctx.fillRect(L.sx, L.sy, L.sw, L.sh); ctx.globalAlpha = 1;
+    var m = Math.min(L.sw, L.sh);
+    grains.forEach(function (g) { disc(ctx, L.sx + g.u * L.sw, L.sy + g.v * L.sh, g.r * m * 0.55, C.plate, 0.85); });
+    gang.forEach(function (g) {
+      if (g.a < 0.02) return;
+      var dx = (1 - g.a) * 0.06 * L.sw;
+      ctx.globalAlpha = g.a; ctx.fillStyle = C.oil; ctx.beginPath(); ctx.ellipse(L.sx + g.u * L.sw + dx, L.sy + g.v * L.sh, g.r * m * 1.5, g.r * m, 0, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = C.fg; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+    });
+    ctx.restore(); ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.strokeRect(L.sx, L.sy, L.sw, L.sh);
+    text(ctx, 'rock sample (schematic): grey grains, orange trapped oil', L.sx + 6, L.sy + L.sh + 16 > h - 4 ? h - 6 : L.sy + L.sh - 8, C.fg, 'left', 11, 600);
+    // plot
+    var X = function (v) { return L.px0 + (L.px1 - L.px0) * (v + 8) / 7; }, Y = function (f) { return L.pb - (L.pb - L.pt) * f; }, d;
+    [0, 0.5, 1].forEach(function (f) { line(ctx, L.px0, Y(f), L.px1, Y(f), C.line, 1); text(ctx, Math.round(f * 100) + '%', L.px0 - 6, Y(f) + 4, C.muted, 'right', 11); });
+    [-8, -6, -4, -2].forEach(function (e10) { line(ctx, X(e10), L.pb, X(e10), L.pb + 5, C.fg, 1); text(ctx, '10' + sup(e10), X(e10), L.pb + 19, C.muted, 'center', 11); });
+    line(ctx, L.px0, L.pt, L.px0, L.pb, C.fg, 1.5); line(ctx, L.px0, L.pb, L.px1, L.pb, C.fg, 1.5);
+    ctx.beginPath();
+    for (d = -8; d <= -1; d += 0.05) { if (d === -8) ctx.moveTo(X(d), Y(trapped(Math.pow(10, d)))); else ctx.lineTo(X(d), Y(trapped(Math.pow(10, d)))); }
+    ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.stroke();
+    var lc = clamp(log10(ca), -8, -1);
+    line(ctx, X(lc), Y(trapped(ca)), X(lc), L.pb, C.muted, 1, [3, 3]);
+    disc(ctx, X(lc), Y(trapped(ca)), 6, C.fg);
+    text(ctx, 'oil still trapped (schematic curve)', L.px0, L.pt - 10, C.muted, 'left', 12);
+    text(ctx, 'capillary number Ca', (L.px0 + L.px1) / 2, L.pb + 38, C.muted, 'center', 12);
+  }
+  function setC() {
+    K3.mu = logv('s3m'); K3.U = logv('s3U'); K3.sg = logv('s3s');
+    $('o3m').innerHTML = fmtVisc(K3.mu); $('o3U').innerHTML = fmtU(K3.U); $('o3s').innerHTML = fmtSg(K3.sg);
+    var ca = caOf(K3);
+    $('r3').innerHTML = '<div class="big">Ca = ' + fmtSci(ca) + '</div><div>oil still trapped: <span class="c2">' + Math.round(trapped(ca) * 100) + ' %</span></div><div>μ = ' + fmtVisc(K3.mu) + ', σ = ' + fmtSg(K3.sg) + '</div>';
+  }
+  on(['s3m', 's3U', 's3s'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setSliders('s3', b.getAttribute('data-p3').split(',')); setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
