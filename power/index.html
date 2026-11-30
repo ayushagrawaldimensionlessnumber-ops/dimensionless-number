@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#0b7a75;--c2:#b3237a;--c3:#c2410c;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#4cc9c0;--c2:#f08cc6;--c3:#f59467;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Power Number Tutorial</h1>
+    <p class="lede">The power number applies wherever something is stirred, from a kitchen mixer to a large chemical reactor. Two things are compared. The <span class="c1">power the motor must supply</span> is measured against <span class="c2">ρN³D⁵</span>, the power scale set by the speed and the size of the impeller. Po tells us how much power the motor must supply to turn an impeller (a stirrer) at a given speed. A large Po is like stirring with a big, flat paddle: it is hard work and produces strong shearing. A small Po is like using a sleek propeller, which needs much less effort. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1s">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1s">Power to turn an impeller</h2>
+<p>A stirrer turning at N revolutions per second moves liquid at its tip at a speed of about ND. This speed makes a pressure of order <span class="c2">ρ(ND)²</span>, which acts on an area of order D², and the product of force and speed gives a power scale <span class="c2">ρN³D⁵</span>. The motor actually has to supply a power <span class="c1">P</span>, which depends on the impeller shape and on the liquid. The tank is seen from above. Change the speed, the impeller size and the viscosity of the liquid, and change the impeller type with the buttons. The arrows show P and the scale ρN³D⁵ on one logarithmic scale for a tank of water-like density.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Top view of a stirred tank with a rotating impeller and swirling liquid, with arrows for the actual power and the power scale"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-imp="rush" type="button">Rushton turbine</button><button class="btn" data-imp="pitch" type="button">Pitched blade</button><button class="btn" data-imp="foil" type="button">Hydrofoil</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s1N">Speed N <output id="o1N"></output></label><input id="s1N" type="range" min="-1" max="1.5" step="0.01" value="0.3"></div>
+      <div class="ctl"><label for="s1D">Impeller diameter D <output id="o1D"></output></label><input id="s1D" type="range" min="-2" max="0" step="0.01" value="-1"></div>
+      <div class="ctl"><label for="s1m">Viscosity μ <output id="o1m"></output></label><input id="s1m" type="range" min="-3" max="1.5" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2s">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2s">The ratio is the power number</h2>
+<p>Dividing the actual power by the power scale gives</p><span class="eq">Po = P / (ρN³D⁵)</span><p>The left pan is the power that the motor really supplies, and the right pan is the scale ρN³D⁵. For a turbulent stirred tank Po is a constant that belongs to the impeller. About 5 for a Rushton turbine, about 1.3 for a pitched blade turbine, and 0.3 or less for a hydrofoil. This means that P scales with N³D⁵: doubling the speed needs eight times the power, and doubling the diameter needs 32 times the power. The tilt follows log<sub>10</sub>(Po).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the actual power and the power scale rho N cubed D to the fifth"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1.35,3,0.1,1000" type="button">Rushton in water</button><button class="btn" data-p2="0.35,3,0.1,1000" type="button">Pitched blade</button><button class="btn" data-p2="0.08,3,0.1,1000" type="button">Hydrofoil</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s2P">Motor power P <output id="o2P"></output></label><input id="s2P" type="range" min="-2" max="5" step="0.01" value="0.1"></div>
+      <div class="ctl"><label for="s2N">Speed N <output id="o2N"></output></label><input id="s2N" type="range" min="-1" max="1.5" step="0.01" value="0.48"></div>
+      <div class="ctl"><label for="s2D">Impeller diameter D <output id="o2D"></output></label><input id="s2D" type="range" min="-2" max="0" step="0.01" value="-1"></div>
+      <div class="ctl"><label for="s2r">Density ρ <output id="o2r"></output></label><input id="s2r" type="range" min="2.5" max="3.5" step="0.01" value="3"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3s">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3s">Po changes with Re, then levels out</h2>
+<p>Slow flow in a viscous liquid (small Reynolds number Re = ρND²/μ) is laminar, and P is set by viscosity: Po ∝ 1/Re, so P ∝ μN²D³ and does not depend on the density. Above Re of about 10⁴ the flow is turbulent, the inertia of the liquid takes over, and Po stays at a constant value for each impeller. In between the curve bends. The curves are typical shapes for baffled tanks, and the values depend on the tank, baffles and blade details. A tank design has to be done with the Po of the actual impeller.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="An impeller icon and a plot of the power number against the Reynolds number for three impeller types"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-imp="rush" type="button">Rushton turbine</button><button class="btn" data-imp="pitch" type="button">Pitched blade</button><button class="btn" data-imp="foil" type="button">Hydrofoil</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="s3R">Reynolds number Re <output id="o3R"></output></label><input id="s3R" type="range" min="0" max="6" step="0.01" value="4"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Re</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>Re < 10</td><td>Laminar. Po ≈ K/Re. The power depends on viscosity, and not on density.</td><td>Thick polymer, molten plastic, honey, which needs a wide anchor or helical impeller.</td></tr><tr><td>10 to 10⁴</td><td>Transition. Po falls gradually to its constant value.</td><td>Oils and syrups.</td></tr><tr><td>> 10⁴ and turbulent</td><td>Po is constant. P ∝ ρN³D⁵.</td><td>Water-like liquids in chemical reactors, fermenters and blending tanks.</td></tr></tbody></table></div>
+    <p class="note">Typical turbulent values for a fully baffled tank are about 5 for a six-blade Rushton turbine, about 1.3 for a 45° pitched blade turbine and about 0.3 for a hydrofoil. The laminar constants (K about 50 to 70) are also typical. They vary with the exact geometry, the baffles and the liquid level, and they should be taken from the maker or from a measurement. The power is for the mechanical power given to the liquid, and the motor needs more.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+  var IM = { rush: { name: 'Rushton turbine', K: 70, P0: 5, n: 6, bw: 0.14 }, pitch: { name: 'pitched blade', K: 50, P0: 1.3, n: 4, bw: 0.3 }, foil: { name: 'hydrofoil', K: 60, P0: 0.3, n: 3, bw: 0.26 } };
+  function Po(im, Re) { return im.K / Re + im.P0; }
+  function rps(N) { return 0.3 + 1.7 * clamp((log10(N) + 1) / 2.5, 0, 1); }
+  function impeller(ctx, cx, cy, r, im, ang, C) {
+    for (var k = 0; k < im.n; k++) { var a = ang + k * 6.2832 / im.n; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.fillStyle = C.c1; ctx.globalAlpha = 0.9;
+      if (im === IM.foil) { ctx.beginPath(); ctx.ellipse(r * 0.55, 0, r * 0.45, r * 0.14, 0.2, 0, 6.2832); ctx.fill(); } else ctx.fillRect(r * 0.12, -im.bw * r / 2, r * 0.88, im.bw * r);
+      ctx.restore(); }
+    disc(ctx, cx, cy, r * 0.14, C.fg);
+  }
+  function tank(ctx, s, cx, cy, Rt, r, im, N, C) {
+    ctx.beginPath(); ctx.arc(cx, cy, Rt, 0, 6.2832); ctx.fillStyle = C.fluid; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.stroke();
+    for (var b = 0; b < 4; b++) { var a = b * 1.5708 + 0.785; line(ctx, cx + Math.cos(a) * Rt, cy + Math.sin(a) * Rt, cx + Math.cos(a) * (Rt - 0.1 * Rt), cy + Math.sin(a) * (Rt - 0.1 * Rt), C.fg, 4); }
+    if (!s.dots) { s.dots = []; for (var k = 0; k < 70; k++) s.dots.push({ a: rnd() * 6.2832, r: 0.2 + 0.78 * rnd() }); }
+    var w = 6.2832 * rps(N) * 0.35;
+    if (s.playing) s.dots.forEach(function (q) { q.a += w * (1.1 - 0.7 * q.r) * 0.016; });
+    s.dots.forEach(function (q) { disc(ctx, cx + Math.cos(q.a) * q.r * Rt, cy + Math.sin(q.a) * q.r * Rt, 2.2, C.water, 0.6); });
+    if (s.playing) s.ang = (s.ang || 0) + 6.2832 * rps(N) * 0.016; impeller(ctx, cx, cy, r, im, s.ang || 0, C);
+  }
+  var P1 = { N: 2, D: 0.1, mu: 1e-3, rho: 1000, t: 'rush' };
+  var s1 = scene('c1', function (w) { return w < 520 ? 1.0 : 0.45; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, Rt = wide ? 0.4 * h : 0.22 * h, cx = wide ? 0.25 * w : 0.5 * w, cy = wide ? 0.5 * h : 0.27 * h, im = IM[P1.t];
+    var ri = Rt * clamp(P1.D / 0.3, 0.12, 0.8) ;
+    tank(ctx, s, cx, cy, Rt, ri, im, P1.N, C);
+    var Re = P1.rho * P1.N * P1.D * P1.D / P1.mu, sc = P1.rho * Math.pow(P1.N, 3) * Math.pow(P1.D, 5), P = Po(im, Re) * sc, g = function (v) { return clamp((log10(v) + 5) / 10, 0, 1); };
+    var x1 = wide ? 0.5 * w : 16, y1 = wide ? 0.22 * h : 0.6 * h, am = (wide ? 0.4 : 0.55) * w;
+    arrow(ctx, x1, y1, x1 + 12 + am * g(P), y1, C.c1, 4); text(ctx, 'P = ' + fmtW(P), x1, y1 - 10, C.c1, 'left', 13, 600);
+    arrow(ctx, x1, y1 + 46, x1 + 12 + am * g(sc), y1 + 46, C.c2, 4); text(ctx, 'ρN³D⁵ = ' + fmtW(sc), x1, y1 + 36, C.c2, 'left', 13, 600);
+    text(ctx, im.name + ': Po = ' + Po(im, Re).toFixed(2) + ', Re = ' + fmt(Re), x1, y1 + 90, C.fg, 'left', 13, 600);
+    text(ctx, Re < 10 ? 'laminar' : Re < 1e4 ? 'transitional' : 'turbulent', x1, y1 + 112, C.muted, 'left', 13);
+    text(ctx, 'top view, 4 baffles', 10, h - 10, C.muted, 'left', 11);
+  }, null);
+  function fmtW(x) { return x < 1e-3 ? fmtG(x * 1e6) + ' µW' : x < 1 ? fmtG(x * 1e3) + ' mW' : x < 1e3 ? fmtG(x) + ' W' : fmtG(x / 1e3) + ' kW'; }
+  function setA() {
+    P1.N = logv('s1N'); P1.D = logv('s1D'); P1.mu = logv('s1m'); $('o1N').innerHTML = fmt(P1.N) + ' rev/s (' + fmt(P1.N * 60) + ' rpm)'; $('o1D').innerHTML = fmtLen(P1.D); $('o1m').innerHTML = fmtVisc(P1.mu);
+    var im = IM[P1.t], Re = P1.rho * P1.N * P1.D * P1.D / P1.mu, sc = P1.rho * Math.pow(P1.N, 3) * Math.pow(P1.D, 5);
+    $('r1').innerHTML = '<div class="big">Po = ' + Po(im, Re).toFixed(2) + '</div><div>Re = ' + fmt(Re) + '</div><div>P = <span class="c1">' + fmtW(Po(im, Re) * sc) + '</span></div><div>tip speed = ' + fmtU(Math.PI * P1.N * P1.D) + '</div>';
+  }
+  on(['s1N', 's1D', 's1m'], setA, s1);
+  press('[data-imp]', function (b) { return function () { P1.t = P3.t = b.getAttribute('data-imp'); each('[data-imp]', function (x) { x.classList.toggle('on', x === b); }); setA(); setC(); s1.dirty = s3.dirty = true; }; });
+  var P2 = { P: 1.35, N: 3, D: 0.1, rho: 1000 };
+  var s2 = makeBalance('c2', function () {
+    var sc = P2.rho * Math.pow(P2.N, 3) * Math.pow(P2.D, 5), g = function (v) { return clamp((log10(v) + 5) / 10, 0, 1); }, po = P2.P / sc;
+    return { ratio: po, title: 'Po = ' + fmt(po), hi: 'motor power is larger than the scale', lo: 'motor power is smaller than the scale',
+      L: { name: 'actual power P', txt: fmtW(P2.P), col: 'c1', f: g(P2.P) }, R: { name: 'scale ρN³D⁵', txt: fmtW(sc), col: 'c2', f: g(sc) } };
+  });
+  function setB() {
+    P2.P = logv('s2P'); P2.N = logv('s2N'); P2.D = logv('s2D'); P2.rho = logv('s2r');
+    $('o2P').innerHTML = fmtW(P2.P); $('o2N').innerHTML = fmt(P2.N) + ' rev/s'; $('o2D').innerHTML = fmtLen(P2.D); $('o2r').innerHTML = fmtRho(P2.rho);
+    var po = P2.P / (P2.rho * Math.pow(P2.N, 3) * Math.pow(P2.D, 5));
+    $('r2').innerHTML = '<div class="big">Po = ' + fmt(po) + '</div><div>N ×2 gives P ×8</div><div>D ×2 gives P ×32</div>';
+  }
+  on(['s2P', 's2N', 's2D', 's2r'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); setlog('s2P', +a[0]); setlog('s2N', +a[1]); setlog('s2D', +a[2]); setlog('s2r', +a[3]); setB(); s2.dirty = true; }; });
+  var P3 = { Re: 1e4, t: 'rush' };
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.05 : 0.52; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, im = IM[P3.t], d;
+    var Rt = wide ? 0.3 * h : 0.14 * h, cx = wide ? 0.2 * w : 0.5 * w, cy = wide ? 0.5 * h : 0.2 * h;
+    tank(ctx, s, cx, cy, Rt, Rt * 0.45, im, 1.5, C);
+    if (wide) text(ctx, im.name, cx, cy + Rt + 20, C.fg, 'center', 13, 600);
+    var px0 = wide ? 0.46 * w : 0.14 * w, px1 = w - 16, pt = wide ? 0.1 * h : 0.4 * h, pb = wide ? 0.78 * h : 0.84 * h;
+    var X = function (e) { return px0 + (px1 - px0) * e / 6; }, Y = function (v) { return pb - (pb - pt) * (log10(v) + 1) / 3.2; };
+    [0.1, 1, 10, 100].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '', px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [0, 2, 4, 6].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    Object.keys(IM).forEach(function (k) {
+      ctx.beginPath(); for (d = 0; d <= 6; d += 0.04) { var y = Math.min(Po(IM[k], Math.pow(10, d)), 150); if (d === 0) ctx.moveTo(X(d), Y(y)); else ctx.lineTo(X(d), Y(y)); }
+      ctx.strokeStyle = k === P3.t ? C.c1 : C.muted; ctx.lineWidth = k === P3.t ? 3.2 : 1.6; ctx.stroke();
+      text(ctx, IM[k].name, px1 - 2, Y(IM[k].P0) - 7, k === P3.t ? C.c1 : C.muted, 'right', 11, 600);
+    });
+    var pu = s.playing ? 2 * Math.sin(s.t * 4) : 0, le = log10(P3.Re); line(ctx, X(le), Y(Po(im, P3.Re)), X(le), pb, C.muted, 1, [3, 3]); disc(ctx, X(le), Y(Po(im, P3.Re)), 7 + pu, C.fg);
+    text(ctx, 'power number Po', px0, pt - 12, C.muted, 'left', 12); text(ctx, 'Reynolds number Re = ρND²/μ', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+  }, null);
+  function setC() { P3.Re = logv('s3R'); $('o3R').innerHTML = fmt(P3.Re); var im = IM[P3.t]; $('r3').innerHTML = '<div class="big">Po = ' + Po(im, P3.Re).toFixed(2) + '</div><div>' + (P3.Re < 10 ? 'laminar: Po ∝ 1/Re' : P3.Re < 1e4 ? 'transition' : 'turbulent: Po ≈ constant') + '</div><div>' + im.name + '</div>'; }
+  on(['s3R'], setC, s3);
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
