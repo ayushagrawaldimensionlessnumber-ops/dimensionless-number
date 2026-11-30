@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mach Number Tutorial</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f6f9; --panel: #ffffff; --stage: #edf2f7; --fg: #13202c; --muted: #546577; --line: #cdd7e1;
+  --water: #1b6bb5; --c2: #0b7a5f; --iner: #c2410c; --plate: #7d8da0; --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --c2: #4cc9a4; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --c2: #4cc9a4; --iner: #f59467; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq { font-family: var(--font-mono); font-size: 15px; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: inline-block; max-width: 100%; overflow-x: auto; }
+.c2 { color: var(--c2); font-weight: 600; }
+.iner { color: var(--iner); font-weight: 600; }
+.lesson { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c2); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--c2); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c2); outline-offset: 2px; }
+.readout { font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7; }
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">Dimensionless numbers for chemical engineers</p>
+<h1>Mach Number Tutorial</h1>
+<p class="lede">The Mach number compares the speed of a flow with the speed of sound. Sound is the way a gas passes the news of a disturbance from place to place, so the Mach number tells us whether the gas has time to "hear" an obstacle and move out of its way. Below about 0.3 the gas hardly changes density and can be treated like a liquid. Above 1 the flow is faster than sound and shock waves appear, as with a supersonic jet. Every animation below can be changed with the sliders.</p>
+</header>
+<section class="lesson" aria-labelledby="h1s">
+<header>
+<p class="kicker">Step 1 of 3</p>
+<h2 id="h1s">A moving source and the speed of sound</h2>
+<p>A source moving through air sends out sound pulses, one circle after another, and each circle spreads at the speed of sound <span class="c2">c = √(γRT)</span>, which is about 343 m/s in air at 20 °C and grows with temperature. The source itself moves at the flow speed <span class="iner">U</span>. The Mach number is <span class="eq" style="padding:2px 8px">Ma = U / c</span>. Below Ma = 1 the circles run ahead of the source, so the gas upstream is warned. At Ma = 1 they pile up in front of it. Above Ma = 1 the source outruns its own sound, and the circles are enclosed in a cone with half-angle μ, where sin μ = 1/Ma.</p>
+</header>
+<div class="stage"><canvas id="c1" role="img" aria-label="A source moving through a gas and sending out circular sound waves, with a Mach cone when it is faster than sound"></canvas></div>
+<div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0.5" type="button">Ma = 0.5</button><button class="btn" data-p1="1" type="button">Ma = 1</button><button class="btn" data-p1="2" type="button">Ma = 2</button><button class="btn" data-p1="3" type="button">Ma = 3</button></div>
+<div class="controls"><div class="ctl"><label for="s1M">Mach number Ma <output id="o1M"></output></label><input id="s1M" type="range" min="0.1" max="3" step="0.01" value="0.5"></div><div class="ctl"><label for="s1T">Gas temperature T <output id="o1T"></output></label><input id="s1T" type="range" min="200" max="1000" step="1" value="293"></div></div>
+<div class="readout" id="r1"></div>
+</section>
+<section class="lesson" aria-labelledby="h2s">
+<header>
+<p class="kicker">Step 2 of 3</p>
+<h2 id="h2s">When does the gas get squeezed?</h2>
+<p>Where a gas flowing at Ma comes to rest, for example at the nose of an obstacle, its pressure rises and so its density rises. For a smooth (isentropic) slowdown of air (γ = 1.4) the density at the stagnation point is ρ₀/ρ = (1 + 0.2 Ma²)<sup>2.5</sup>. For small Ma this means <span class="eq" style="padding:2px 8px">Δρ/ρ ≈ ½ Ma²</span>. At Ma = 0.3 the change is about 4.5 percent, which is why 0.3 is the usual limit for treating a gas as incompressible. The boxes show the same volume of gas in the free stream and at the stagnation point: the right box holds more particles. The formula holds up to Ma = 1; beyond that a shock forms (next step).</p>
+</header>
+<div class="stage"><canvas id="c2" role="img" aria-label="Curve of the density increase at a stagnation point against Mach number, with two boxes showing particle density in the free stream and at the stagnation point"></canvas></div>
+<div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="0.1" type="button">Ma = 0.1</button><button class="btn" data-p2="0.3" type="button">Ma = 0.3</button><button class="btn" data-p2="0.6" type="button">Ma = 0.6</button><button class="btn" data-p2="0.9" type="button">Ma = 0.9</button></div>
+<div class="controls"><div class="ctl"><label for="s2M">Mach number Ma <output id="o2M"></output></label><input id="s2M" type="range" min="0.02" max="1" step="0.01" value="0.3"></div></div>
+<div class="readout" id="r2"></div>
+</section>
+<section class="lesson" aria-labelledby="h3s">
+<header>
+<p class="kicker">Step 3 of 3</p>
+<h2 id="h3s">Shock waves on a ramp</h2>
+<p>When the flow is supersonic, the gas cannot be warned ahead of a corner. Instead the change happens suddenly across a thin shock. On a ramp with deflection angle θ the shock leans at an angle β to the flow. Behind the shock the gas is slower and denser, and it flows parallel to the ramp. The shock gets steeper (β larger) and stronger for a larger θ or a smaller Ma. If θ is larger than a maximum value, which depends on Ma, no straight attached shock exists and a curved shock stands off ahead of the body, as in front of a blunt nose. The animation uses γ = 1.4 and the weak-shock solution.</p>
+</header>
+<div class="stage"><canvas id="c3" role="img" aria-label="Supersonic flow turning at a ramp, with an oblique shock leaning above the corner and denser gas behind it"></canvas></div>
+<div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="2,10" type="button">Ma 2, ramp 10°</button><button class="btn" data-p3="3,20" type="button">Ma 3, ramp 20°</button><button class="btn" data-p3="1.5,25" type="button">Ma 1.5, ramp 25°</button><button class="btn" data-p3="4,8" type="button">Ma 4, ramp 8°</button></div>
+<div class="controls"><div class="ctl"><label for="s3M">Mach number Ma <output id="o3M"></output></label><input id="s3M" type="range" min="1.05" max="4" step="0.01" value="2"></div><div class="ctl"><label for="s3a">Ramp angle θ <output id="o3a"></output></label><input id="s3a" type="range" min="2" max="35" step="0.5" value="10"></div></div>
+<div class="readout" id="r3"></div>
+</section>
+<section class="lesson" aria-labelledby="h4s">
+<h2 id="h4s">Rules of thumb</h2>
+<div class="table-wrap"><table><thead><tr><th>Ma</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 0.3</td><td>Incompressible. The density changes by less than about 5 percent, so gas flow can be treated like liquid flow.</td><td>Air in ducts and ventilation, wind, most pipe flows of gas.</td></tr><tr><td>0.3 to 0.8</td><td>Subsonic, compressible. Density changes matter but the flow stays smooth.</td><td>Fast gas in pipelines, compressor intakes.</td></tr><tr><td>0.8 to 1.2</td><td>Transonic. Pockets of supersonic flow and weak shocks appear, and the flow is hard to predict.</td><td>Choked flow through valves and nozzles, airliners in cruise.</td></tr><tr><td>1.2 to 5</td><td>Supersonic. Shock waves and Mach cones. Choked flow in nozzles and relief valves.</td><td>Rocket nozzles, supersonic jets, gas discharged through a safety valve.</td></tr><tr><td>> 5</td><td>Hypersonic. Very strong shocks and large temperature rises.</td><td>Re-entry vehicles.</td></tr></tbody></table></div>
+<p class="note">The limits 0.3, 0.8, 1.2 and 5 are conventional orders of magnitude, not sharp boundaries. The speed of sound depends on the gas and its temperature: c = √(γRT) for an ideal gas, so it is about 343 m/s in air at 20 °C but about 1000 m/s in hydrogen. In a liquid the speed of sound is much higher (about 1480 m/s in water), and so Ma is usually tiny. The formulas used here are for an ideal gas with γ = 1.4.</p>
+</section>
+
+</main>
+<script>
+(function () {
+
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var rnd = Math.random, log10 = Math.log10, PI = Math.PI;
+
+  function fmtP(p) {
+    if (p < 1e3) return (p < 0.1 ? p.toExponential(1).replace('e-', '×10⁻').replace('e+', '×10') : p < 10 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    if (p < 1e9) { var m = p / 1e6; return (m < 10 ? m.toFixed(2) : m < 100 ? m.toFixed(1) : m.toFixed(0)) + ' MPa'; }
+    var g = p / 1e9; return (g < 10 ? g.toFixed(2) : g.toFixed(1)) + ' GPa';
+  }
+  function fmt(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) { var e = Math.floor(log10(a)); return (x / Math.pow(10, e)).toFixed(1) + '×10<sup>' + e + '</sup>'; }
+    return a >= 1000 ? x.toFixed(0) : x.toPrecision(3);
+  }
+  function fmtU(u) { return (u < 10 ? u.toFixed(2) : u < 100 ? u.toFixed(1) : u.toFixed(0)) + ' m/s'; }
+  function fmtL(L) { return L >= 0.1 ? (L * 100).toFixed(0) + ' cm' : L >= 0.001 ? (L * 1000).toPrecision(2) + ' mm' : (L * 1e6).toFixed(0) + ' µm'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+      if (s.onSize) s.onSize(s);
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; s.dirty = true; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function tilt(ratio, span) { return clamp(log10(ratio) / span, -1, 1) * 0.22; }
+  function drawBalance(s, C, o) {
+    var ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = o.th;
+    line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+    var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+    line(ctx, xl, yl, xr, yr, C.fg, 4); disc(ctx, cx, py, 5, C.fg);
+    var sl = h * 0.1;
+    function pan(x, y, d) {
+      line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+      line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+      var side = 16 + 24 * clamp((log10(Math.max(d.val, 1e-30)) - o.lo) / o.span, 0, 1);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = d.col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+      var tx = clamp(x, 70, w - 70);
+      text(ctx, d.name, tx, y + sl + 21, d.col, 'center', 13, 600);
+      text(ctx, d.txt, tx, y + sl + 38, C.fg, 'center', 13);
+    }
+    pan(xl, yl, o.L); pan(xr, yr, o.R);
+    text(ctx, o.title, cx, 32, C.fg, 'center', 24, 700);
+    text(ctx, o.sub, cx, 54, C.muted, 'center', 13);
+  }
+
+  var GAM = 1.4, RG = 287;
+  /* ---------- Scene 1: moving source and Mach cone ---------- */
+  var M1 = { M: 0.5, T: 293 };
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.75 : 0.42; }, draw1, function (s, dt) {
+    var cv = 0.12 * s.w, uv = cv * M1.M;
+    s.sx += uv * dt; s.emit += dt;
+    if (s.sx > 0.88 * s.w) { s.sx = 0.12 * s.w; s.circ = []; s.emit = 0.45; }
+    if (s.emit >= 0.45) { s.emit = 0; s.circ.push({ x: s.sx, t0: s.t }); }
+    s.circ = s.circ.filter(function (c) { return cv * (s.t - c.t0) < s.w * 1.2; });
+  });
+  s1.sx = 0.12 * s1.w; s1.emit = 0.45; s1.circ = [];
+  function draw1(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, cy = h * 0.52, cv = 0.12 * w, M = M1.M, i;
+    for (i = 0; i < s.circ.length; i++) {
+      var c = s.circ[i], r = cv * (s.t - c.t0);
+      ctx.beginPath(); ctx.arc(c.x, cy, r, 0, 6.2832); ctx.strokeStyle = C.c2; ctx.globalAlpha = clamp(1 - r / (w * 1.2), 0.15, 0.9); ctx.lineWidth = 1.8; ctx.stroke(); ctx.globalAlpha = 1;
+      disc(ctx, c.x, cy, 2, C.c2, 0.6);
+    }
+    if (M > 1.02) {
+      var mu = Math.asin(1 / M), L = w * 0.9;
+      line(ctx, s.sx, cy, s.sx - L * Math.cos(mu), cy - L * Math.sin(mu), C.fg, 2, [6, 4]);
+      line(ctx, s.sx, cy, s.sx - L * Math.cos(mu), cy + L * Math.sin(mu), C.fg, 2, [6, 4]);
+      ctx.beginPath(); ctx.arc(s.sx, cy, 0.09 * w, Math.PI, Math.PI + mu); ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.stroke();
+      text(ctx, 'μ', s.sx - 0.115 * w, cy - 0.03 * h, C.fg, 'center', 14, 600);
+    }
+    arrow(ctx, s.sx - 6, cy - 22, s.sx + 36, cy - 22, C.iner, 3);
+    disc(ctx, s.sx, cy, 7, C.iner);
+    text(ctx, 'source, speed U', clamp(s.sx + 4, 64, w - 64), cy - 32, C.iner, 'center', 12, 600);
+    text(ctx, M < 0.98 ? 'subsonic: waves run ahead' : M < 1.02 ? 'Ma = 1: waves pile up ahead' : 'supersonic: Mach cone forms', 12, 22, C.fg, 'left', 13, 600);
+    arrow(ctx, 14, h - 26, 54, h - 26, C.c2, 3);
+    text(ctx, 'sound spreads at speed c', 62, h - 22, C.c2, 'left', 12, 600);
+  }
+  function setA() {
+    M1.M = +$('s1M').value; M1.T = +$('s1T').value;
+    $('o1M').innerHTML = M1.M.toFixed(2); $('o1T').innerHTML = M1.T.toFixed(0) + ' K';
+    var c = Math.sqrt(GAM * RG * M1.T);
+    $('r1').innerHTML = '<div>c = <span class="c2">' + c.toFixed(0) + ' m/s</span></div><div>U = Ma c = <span class="iner">' + (M1.M * c).toFixed(0) + ' m/s</span></div><div class="big">Ma = ' + M1.M.toFixed(2) + '</div><div>' + (M1.M > 1.02 ? 'cone half-angle μ = ' + (Math.asin(1 / M1.M) * 180 / PI).toFixed(1) + '°' : M1.M < 0.98 ? 'no cone' : 'μ = 90°, cone degenerates to a plane') + '</div>';
+  }
+  on(['s1M', 's1T'], setA, s1);
+  press('[data-p1]', function (b) { return function () { $('s1M').value = b.getAttribute('data-p1'); setA(); s1.circ = []; s1.dirty = true; }; });
+  $('s1M').addEventListener('input', function () { s1.circ = []; });
+
+  /* ---------- Scene 2: density rise at a stagnation point ---------- */
+  var M2 = { M: 0.3 };
+  function rho0(M) { return Math.pow(1 + 0.2 * M * M, 2.5); }
+  var NP = 160;
+  var s2 = scene('c2', function (w) { return w < 520 ? 1.25 : 0.5; }, draw2, function (s, dt) {
+    var bw = s.bw || 100, bh = s.bh || 100;
+    [s.pa, s.pb].forEach(function (arr) {
+      for (var k = 0; k < arr.length; k++) {
+        var q = arr[k]; q.x += q.vx * dt; q.y += q.vy * dt;
+        if (q.x < 0) { q.x = 0; q.vx = Math.abs(q.vx); } if (q.x > 1) { q.x = 1; q.vx = -Math.abs(q.vx); }
+        if (q.y < 0) { q.y = 0; q.vy = Math.abs(q.vy); } if (q.y > 1) { q.y = 1; q.vy = -Math.abs(q.vy); }
+      }
+    });
+  });
+  function mk() { var a = []; for (var i = 0; i < NP; i++) { var an = rnd() * 6.2832, sp = 0.25 + 0.35 * rnd(); a.push({ x: rnd(), y: rnd(), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp }); } return a; }
+  s2.pa = mk(); s2.pb = mk();
+  function draw2(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, i;
+    var px0 = wide ? 0.09 * w : 0.14 * w, px1 = wide ? 0.6 * w : w - 16, pt = wide ? 0.1 * h : 0.05 * h, pb = wide ? 0.82 * h : 0.36 * h;
+    var X = function (m) { return px0 + (px1 - px0) * m; }, Y = function (v) { return pb - (pb - pt) * v / 60; };
+    [0, 20, 40, 60].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v + '%', px0 - 6, Y(v) + 4, C.muted, 'right', 12); });
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { text(ctx, v + '', X(v), pb + 17, C.muted, 'center', 12); });
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    text(ctx, 'Mach number Ma', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+    text(ctx, 'density rise Δρ/ρ', px0 + 6, pt - 4, C.muted, 'left', 12);
+    line(ctx, px0, Y(5), px1, Y(5), C.muted, 1, [4, 4]); text(ctx, '5%', px1 - 4, Y(5) - 5, C.muted, 'right', 11);
+    line(ctx, X(0.3), pt, X(0.3), pb, C.muted, 1, [4, 4]); text(ctx, 'Ma = 0.3', X(0.3) + 4, Y(30), C.muted, 'left', 11);
+    ctx.beginPath(); for (i = 0; i <= 100; i++) { var m = i / 100, v = (rho0(m) - 1) * 100; if (i === 0) ctx.moveTo(X(m), Y(v)); else ctx.lineTo(X(m), Y(v)); }
+    ctx.strokeStyle = C.iner; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); for (i = 0; i <= 100; i++) { var m2 = i / 100, v2 = 50 * m2 * m2; if (i === 0) ctx.moveTo(X(m2), Y(v2)); else ctx.lineTo(X(m2), Y(v2)); }
+    ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+    text(ctx, 'exact, isentropic', X(0.55), Y(11) , C.iner, 'left', 12, 600);
+    text(ctx, '½ Ma²', X(0.45), Y(15) - 12, C.fg, 'right', 12, 600);
+    var ex = (rho0(M2.M) - 1) * 100;
+    disc(ctx, X(M2.M), Y(ex), 6 + (s.playing ? 1.3 * Math.sin(s.t * 4) : 0), C.iner);
+    // boxes
+    var bs, bx1, bx2, by;
+    if (wide) { bs = Math.min(0.28 * w, 0.62 * h); bx1 = 0.67 * w; bx2 = 0.67 * w; by = 0.1 * h; }
+    else { bs = Math.min(0.38 * w, 0.4 * h); bx1 = 0.08 * w; bx2 = 0.54 * w; by = 0.5 * h + 26; }
+    var boxes = [[wide ? 0.67 * w : bx1, wide ? 0.1 * h : by, 'free stream', 1, s.pa], [wide ? 0.67 * w + 0 : bx2, wide ? 0.1 * h + bs + 40 : by, 'stagnation point', rho0(M2.M), s.pb]];
+    if (wide) { bs = Math.min(0.26 * w, 0.32 * h); boxes[1][1] = 0.1 * h + bs + 54; }
+    boxes.forEach(function (b) {
+      var n = Math.round(NP * 0.55 * b[3] / 1.6), x = b[0], y = b[1];
+      ctx.globalAlpha = 0.5; ctx.fillStyle = C.fluid; ctx.fillRect(x, y, bs, bs); ctx.globalAlpha = 1;
+      ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.strokeRect(x, y, bs, bs);
+      for (var k = 0; k < n; k++) { var q = b[4][k]; disc(ctx, x + 3 + q.x * (bs - 6), y + 3 + q.y * (bs - 6), 2.4, C.water, 0.85); }
+      text(ctx, b[2], x + bs / 2, y - 6, C.fg, 'center', 12, 600);
+      text(ctx, b[3] === 1 ? 'ρ = ρ∞' : 'ρ = ' + b[3].toFixed(3) + ' ρ∞', x + bs / 2, y + bs + 16, b[3] === 1 ? C.muted : C.iner, 'center', 12, 600);
+    });
+  }
+  function setB() {
+    M2.M = +$('s2M').value; $('o2M').innerHTML = M2.M.toFixed(2);
+    var ex = (rho0(M2.M) - 1) * 100, ap = 50 * M2.M * M2.M;
+    $('r2').innerHTML = '<div class="big">Ma = ' + M2.M.toFixed(2) + '</div><div>Δρ/ρ (exact) = <span class="iner">' + ex.toFixed(1) + '%</span></div><div>½ Ma² = ' + ap.toFixed(1) + '%</div><div>' + (ex < 5 ? 'below 5%: treat as incompressible' : 'compressibility matters') + '</div>';
+  }
+  on(['s2M'], setB, s2);
+  press('[data-p2]', function (b) { return function () { $('s2M').value = b.getAttribute('data-p2'); setB(); s2.dirty = true; }; });
+
+  /* ---------- Scene 3: oblique shock on a ramp ---------- */
+  var S3 = { M: 2, th: 10 };
+  function thOf(M, b) { return Math.atan(2 / Math.tan(b) * (M * M * Math.sin(b) * Math.sin(b) - 1) / (M * M * (GAM + Math.cos(2 * b)) + 2)); }
+  function solve(M, th) {
+    var mu = Math.asin(1 / M), best = 0, bb = mu, b, v;
+    for (b = mu + 1e-4; b <= 1.5708; b += 0.0005) { v = thOf(M, b); if (v > best) { best = v; bb = b; } }
+    var res = { thmax: best, beta: null };
+    if (th > best) return res;
+    for (b = mu + 1e-4; b <= bb; b += 0.0002) { if (thOf(M, b) >= th) { res.beta = b; break; } }
+    return res;
+  }
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.85 : 0.5; }, draw3, function (s, dt) {
+    var g = geo3(s), sol = S3.sol, u1 = 0.26 * s.w, k, q;
+    for (k = 0; k < s.dots.length; k++) {
+      q = s.dots[k];
+      var down = inDown(s, g, q.x, q.y), vx = u1, vy = 0;
+      if (down) {
+        if (sol.beta) { var r = rat3(sol.beta), M1n = S3.M * Math.sin(sol.beta), Vt = Math.cos(sol.beta), Vn = Math.sin(sol.beta) / r.rho, V2 = Math.sqrt(Vt * Vt + Vn * Vn); vx = u1 * V2 * Math.cos(g.th); vy = -u1 * V2 * Math.sin(g.th); }
+        else { var sp = 0.4 * u1; if (q.x > g.xn) { vx = sp * Math.cos(g.th); vy = -sp * Math.sin(g.th); } else { vx = sp; } }
+      }
+      q.x += vx * dt; q.y += vy * dt;
+      if (q.x > s.w + 4 || q.y < -4 || q.y > g.fy - 3 || (q.x > g.xn && q.y > g.fy - (q.x - g.xn) * Math.tan(g.th) - 3)) { q.x = -3 - rnd() * 0.08 * s.w; q.y = 8 + rnd() * (g.fy - 14); }
+    }
+  });
+  function geo3(s) { return { fy: s.h * 0.82, xn: s.w * 0.36, th: S3.th * PI / 180 }; }
+  function xsh(s, g, y) { var d = clamp((g.fy - y) / (g.fy - 0.08 * s.h), 0, 1); return g.xn - 0.14 * s.w + (0.3 * s.w) * d * d; }
+  function inDown(s, g, x, y) {
+    var sol = S3.sol;
+    if (sol.beta) { return x > g.xn && y > g.fy - (x - g.xn) * Math.tan(sol.beta); }
+    return x > xsh(s, g, y);
+  }
+  function rat3(b) { var Mn = S3.M * Math.sin(b), rho = (GAM + 1) * Mn * Mn / ((GAM - 1) * Mn * Mn + 2), p = 1 + 2 * GAM / (GAM + 1) * (Mn * Mn - 1); var Mn2 = Math.sqrt((1 + 0.2 * Mn * Mn) / (1.4 * Mn * Mn - 0.2)); return { rho: rho, p: p, Mn2: Mn2 }; }
+  s3.dots = []; for (var j3 = 0; j3 < 260; j3++) s3.dots.push({ x: rnd(), y: rnd() });
+  s3.onSize = function (s) { var g = geo3(s); if (!s.init) { s.init = 1; } s.dots.forEach(function (q) { if (q.x <= 1 && q.y <= 1) { q.x = q.x * s.w; q.y = 8 + q.y * (g.fy - 14); } }); };
+  s3.onSize(s3);
+  function draw3(s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, g = geo3(s), sol = S3.sol, k, q;
+    // wall
+    ctx.fillStyle = C.plate; ctx.globalAlpha = 0.4;
+    ctx.beginPath(); ctx.moveTo(0, g.fy); ctx.lineTo(g.xn, g.fy); ctx.lineTo(w, g.fy - (w - g.xn) * Math.tan(g.th)); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.moveTo(0, g.fy); ctx.lineTo(g.xn, g.fy); ctx.lineTo(w, g.fy - (w - g.xn) * Math.tan(g.th)); ctx.strokeStyle = C.fg; ctx.lineWidth = 2.5; ctx.stroke();
+    // shock
+    if (sol.beta) {
+      var Ls = (g.fy - 0.04 * h) / Math.sin(sol.beta), ex = g.xn + Ls * Math.cos(sol.beta);
+      ctx.beginPath(); ctx.moveTo(g.xn, g.fy); ctx.lineTo(ex, g.fy - Ls * Math.sin(sol.beta)); ctx.strokeStyle = C.c2; ctx.lineWidth = 3.5; ctx.stroke();
+    } else {
+      ctx.beginPath(); for (var y = g.fy; y >= 0.08 * h; y -= 3) { var xx = xsh(s, g, y); if (y === g.fy) ctx.moveTo(xx, y); else ctx.lineTo(xx, y); }
+      ctx.strokeStyle = C.c2; ctx.lineWidth = 3.5; ctx.stroke();
+    }
+    for (k = 0; k < s.dots.length; k++) {
+      q = s.dots[k]; if (q.y > g.fy - 2 || q.x < 0) continue;
+      disc(ctx, q.x, q.y, 2.2, C.water, inDown(s, g, q.x, q.y) ? 0.95 : 0.55);
+    }
+    text(ctx, 'flow →', 12, 20, C.muted, 'left', 12);
+    if (sol.beta) text(ctx, 'oblique shock, β = ' + (sol.beta * 180 / PI).toFixed(1) + '°', 12, 40, C.c2, 'left', 13, 600);
+    else text(ctx, 'detached curved shock: the ramp is steeper than θmax = ' + (sol.thmax * 180 / PI).toFixed(1) + '°', 12, 40, C.c2, 'left', 13, 600);
+    var ax = g.xn - 60;
+    arrow(ctx, 12, g.fy - 34, 12 + 0.12 * w, g.fy - 34, C.iner, 3);
+    text(ctx, 'fast, thin gas', 12, g.fy - 42, C.iner, 'left', 12, 600);
+    if (sol.beta) text(ctx, 'slower, denser gas', w - 8, g.fy - (w - g.xn) * Math.tan(g.th) - 12, C.c2, 'right', 12, 600);
+  }
+  function setC() {
+    S3.M = +$('s3M').value; S3.th = +$('s3a').value;
+    $('o3M').innerHTML = S3.M.toFixed(2); $('o3a').innerHTML = S3.th.toFixed(1) + '°';
+    S3.sol = solve(S3.M, S3.th * PI / 180);
+    var sol = S3.sol, html;
+    if (sol.beta) {
+      var r = rat3(sol.beta), M2n = r.Mn2 / Math.sin(sol.beta - S3.th * PI / 180);
+      html = '<div>β = ' + (sol.beta * 180 / PI).toFixed(1) + '°</div><div>ρ₂/ρ₁ = <span class="c2">' + r.rho.toFixed(2) + '</span></div><div>p₂/p₁ = ' + r.p.toFixed(2) + '</div><div>Ma₂ = ' + M2n.toFixed(2) + '</div><div>θmax = ' + (sol.thmax * 180 / PI).toFixed(1) + '°</div>';
+    } else html = '<div>θmax = ' + (sol.thmax * 180 / PI).toFixed(1) + '° at Ma = ' + S3.M.toFixed(2) + '</div><div class="iner">θ is larger: no attached shock, the shock detaches</div>';
+    $('r3').innerHTML = html;
+  }
+  on(['s3M', 's3a'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); $('s3M').value = a[0]; $('s3a').value = a[1]; setC(); s3.dirty = true; }; });
+
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c2: css('--c2'), iner: css('--iner'), plate: css('--plate'), fluid: css('--fluid'), line: css('--line') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
