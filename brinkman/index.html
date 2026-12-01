@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brinkman Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Brinkman Number Tutorial</h1>
+    <p class="lede">The Brinkman number applies wherever a viscous fluid is sheared quickly, as in a bearing or a plastic extruder. Two heat flows compete. <span class="c1">Friction</span> makes heat inside the fluid wherever it is sheared. <span class="c2">Conduction</span> carries heat away to the walls. Br compares the two, and it tells us whether the fluid stays at the wall temperature or heats itself up. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1m">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1m">Friction makes heat inside the fluid</h2>
+<p>A fluid is sheared between a fixed plate (cold) and a moving plate (warmer by ΔT). The shearing makes the fluid rub against itself everywhere, and <span class="c1">viscous heating</span>, μ(U/H)² per unit volume, appears throughout the gap. <span class="c2">Conduction</span> carries heat to the walls. When the heating is weak, the temperature just rises steadily from one wall to the other. When it is strong, the middle of the gap becomes hotter than either wall, and the profile bulges. The coloured gap and the curve underneath both show this. The speed arrows show the velocity of the fluid across the gap.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Fluid sheared between two plates with a temperature profile that bulges in the middle when the viscous heating is strong"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="-3,0,-0.22,1.3" type="button">Water, 1 m/s</button><button class="btn" data-p1="-1,0.3,-0.85,1.3" type="button">Lubricating oil, 2 m/s</button><button class="btn" data-p1="1,0,-0.7,1.3" type="button">Thick polymer, 1 m/s</button><button class="btn" data-p1="2.5,0.7,-0.7,1.3" type="button">Polymer melt, 5 m/s</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="m1m">Viscosity μ <output id="o1m"></output></label><input id="m1m" type="range" min="-3" max="3" step="0.01" value="1"></div>
+      <div class="ctl"><label for="m1U">Plate speed U <output id="o1U"></output></label><input id="m1U" type="range" min="-2" max="1.3" step="0.01" value="0"></div>
+      <div class="ctl"><label for="m1k">Conductivity k <output id="o1k"></output></label><input id="m1k" type="range" min="-1" max="0" step="0.01" value="-0.7"></div>
+      <div class="ctl"><label for="m1T">Wall temperature difference ΔT <output id="o1T"></output></label><input id="m1T" type="range" min="0" max="2" step="0.01" value="1.3"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2m">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2m">The ratio is the Brinkman number</h2>
+<p>The heat made by friction per unit volume is <span class="c1">μ(U/H)²</span>. The heat conducted away by a temperature difference ΔT across the gap is <span class="c2">kΔT/H²</span>. Their ratio is</p><span class="eq">Br = μU² / (kΔT)</span><p>The gap H cancels out, so the effect does not depend on how wide the gap is, only on the fluid, the speed and the temperature difference. It is a product of the Eckert number and the Prandtl number, Br = Ec Pr. The tilt follows log<sub>10</sub>(Br). Try changing H: the two heat rates move but their ratio does not.</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the rate of viscous heating with the rate of conduction"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="-3,0,-0.22,1.3" type="button">Water, 1 m/s</button><button class="btn" data-p2="-1,0.3,-0.85,1.3" type="button">Lubricating oil, 2 m/s</button><button class="btn" data-p2="1,0,-0.7,1.3" type="button">Thick polymer, 1 m/s</button><button class="btn" data-p2="2.5,0.7,-0.7,1.3" type="button">Polymer melt, 5 m/s</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="m2m">Viscosity μ <output id="o2m"></output></label><input id="m2m" type="range" min="-3" max="3" step="0.01" value="-3"></div>
+      <div class="ctl"><label for="m2U">Plate speed U <output id="o2U"></output></label><input id="m2U" type="range" min="-2" max="1.3" step="0.01" value="0"></div>
+      <div class="ctl"><label for="m2k">Conductivity k <output id="o2k"></output></label><input id="m2k" type="range" min="-1" max="0" step="0.01" value="-0.22"></div>
+      <div class="ctl"><label for="m2T">Wall temperature difference ΔT <output id="o2T"></output></label><input id="m2T" type="range" min="0" max="2" step="0.01" value="1.3"></div>
+      <div class="ctl"><label for="m2H">Gap H <output id="o2H"></output></label><input id="m2H" type="range" min="-4" max="-1" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3m">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3m">When does friction heat matter?</h2>
+<p>Br grows with the square of the speed and with the viscosity. The lines show Br for three fluids at a temperature difference ΔT. Water stays far below 1 even at high speed. A lubricating oil crosses 1 at a few metres per second. A polymer melt, which is a thousand times more viscous, crosses 1 at only a few centimetres per second, so extrusion and moulding must always allow for viscous heating, which can burn the plastic. The shaded region is Br &gt; 1.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A plot of the Brinkman number against speed for water, oil and a polymer melt with the region where viscous heating matters shaded"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-1.3,1.3" type="button">Slow, ΔT = 20 K</button><button class="btn" data-p3="0,1.3" type="button">1 m/s</button><button class="btn" data-p3="1,1.3" type="button">10 m/s</button><button class="btn" data-p3="0,0.3" type="button">1 m/s, ΔT = 2 K</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="m3U">Plate speed U <output id="o3U"></output></label><input id="m3U" type="range" min="-3" max="1.5" step="0.01" value="0"></div>
+      <div class="ctl"><label for="m3T">Wall temperature difference ΔT <output id="o3T"></output></label><input id="m3T" type="range" min="0" max="2" step="0.01" value="1.3"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Br</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≪ 1</td><td>Friction heat is negligible. The temperature profile is a straight line.</td><td>Water, air, thin oils at ordinary speeds.</td></tr><tr><td>≈ 1</td><td>Friction heat is as large as the heat conduction. The profile bulges.</td><td>Lubricating oils in bearings, honey.</td></tr><tr><td>> 2</td><td>The middle of the gap becomes hotter than both walls.</td><td>Journal bearings, extruders.</td></tr><tr><td>≫ 10</td><td>Strong self-heating. The fluid can overheat, degrade or burn.</td><td>Polymer melt in injection moulding, very viscous flow.</td></tr></tbody></table></div>
+    <p class="note">The temperature profile for plane Couette flow with the lower wall at T<sub>0</sub> and the upper wall at T<sub>0</sub> + ΔT is T = T<sub>0</sub> + ΔT [y/H + (Br/2)(y/H)(1 − y/H)], and an interior maximum appears for Br &gt; 2. The viscosity is assumed constant. For most oils and melts, viscosity falls as the temperature rises, which partly limits the heating but can lead to thermal runaway. Br = Ec Pr, so it is large for fluids with a large Prandtl number.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  function rd(p) { var a = {}; ['m', 'U', 'k', 'T'].forEach(function (c) { a[c] = logv(p + c); }); var o = p.charAt(1); $('o' + o + 'm').innerHTML = fmtSci(a.m) + ' Pa s'; $('o' + o + 'U').innerHTML = fmtU(a.U); $('o' + o + 'k').innerHTML = fmtK(a.k); $('o' + o + 'T').innerHTML = a.T.toFixed(0) + ' K'; a.Br = a.m * a.U * a.U / (a.k * a.T); return a; }
+  var B1 = { Br: 0.1 };
+  var s1 = scene('c1', function (w) { return w < 520 ? 1.05 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, x0 = w * 0.15, x1 = w * 0.85, y0 = h * 0.18, y1 = h * 0.5, i, n = 40, Br = B1.Br;
+    var th = function (y) { return y + Br / 2 * y * (1 - y); }, thmax = 1; for (i = 0; i <= 100; i++) thmax = Math.max(thmax, th(i / 100));
+    for (i = 0; i < n; i++) { var y = (i + 0.5) / n; rect(ctx, x0, y1 - (y1 - y0) * (i + 1) / n, x1 - x0, (y1 - y0) / n + 1, tcol(0.06 + 0.88 * clamp(th(y) / Math.max(thmax, 1) * (thmax > 1 ? 0.95 : 0.95), 0, 1)), 0.95); }
+    rect(ctx, x0, y1, x1 - x0, 7, C.c2, 0.9); rect(ctx, x0, y0 - 7, x1 - x0, 7, C.c1, 0.9);
+    text(ctx, 'moving plate, hot (T₀ + ΔT)', x0, y0 - 14, C.c1, 'left', 12, 600); text(ctx, 'fixed plate, cold (T₀)', x0, y1 + 24, C.c2, 'left', 12, 600);
+    for (i = 1; i <= 5; i++) { var yy = y1 - (y1 - y0) * i / 6, L = 8 + 50 * i / 6 * 1; arrow(ctx, x0 + 10, yy, x0 + 10 + L, yy, C.fg, 2); }
+    var px0 = w * 0.15, px1 = w * 0.85, pt = h * 0.68, pb = h * 0.92, Xs = function (v) { return px0 + (px1 - px0) * v / Math.max(thmax, 1.0) * 1; }, Yp = function (yy) { return pb - (pb - pt) * yy; };
+    line(ctx, px0, pb, px1, pb, C.fg, 1.5); line(ctx, px0, pt, px0, pb, C.fg, 1.5); text(ctx, 'temperature across the gap', px0, pt - 10, C.muted, 'left', 12);
+    ctx.beginPath(); for (i = 0; i <= 100; i++) { var yv = i / 100, xv = Xs(th(yv)); if (i) ctx.lineTo(xv, Yp(yv)); else ctx.moveTo(xv, Yp(yv)); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(Xs(0), Yp(0)); ctx.lineTo(Xs(1), Yp(1)); ctx.strokeStyle = C.muted; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    text(ctx, '- - no friction heat', px0 + 10, pt + 14, C.muted, 'left', 12); text(ctx, 'Br = ' + fmt(Br) + '', px1, pt - 10, C.fg, 'right', 13, 700);
+    if (Br > 2) { var ys = 0.5 + 1 / Br, tmx = th(ys); disc(ctx, Xs(tmx), Yp(ys), 5, C.fg);  }
+  }, null);
+  function setA() { var a = rd('m1'); B1.Br = a.Br; var ys = 0.5 + 1 / a.Br; $('r1').innerHTML = '<div class="big">Br = ' + fmt(a.Br) + '</div><div>' + (a.Br < 0.1 ? '<span class="c2">negligible friction heat: straight profile</span>' : a.Br < 2 ? 'a visible bulge' : '<span class="c1">hot spot inside the gap, hotter than both walls</span>') + '</div>'; }
+  on(['m1m', 'm1U', 'm1k', 'm1T'], setA, s1);
+  function setP(pfx, a) { ['m', 'U', 'k', 'T', 'H'].forEach(function (k, i) { if (a[i] !== undefined && $(pfx + k)) $(pfx + k).value = a[i]; }); }
+  press('[data-p1]', function (b) { return function () { setP('m1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { m: 1e-3, U: 1, k: 0.6, T: 20, H: 1e-3 }, f2 = function (x) { return clamp((log10(x) - 0) / 12, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var qv = B2.m * Math.pow(B2.U / B2.H, 2), qc = B2.k * B2.T / (B2.H * B2.H), Br = qv / qc;
+    return { ratio: Br, title: 'Br = ' + fmt(Br), hi: 'friction heat is larger', lo: 'conduction is larger',
+      L: { name: 'friction heat', txt: 'μ(U/H)² = ' + fmtSci(qv) + ' W/m³', col: 'c1', f: f2(qv) }, R: { name: 'conduction', txt: 'kΔT/H² = ' + fmtSci(qc) + ' W/m³', col: 'c2', f: f2(qc) } };
+  });
+  function setB() { var a = rd('m2'); B2 = a; B2.H = logv('m2H'); $('o2H').innerHTML = fmtLen(B2.H); $('r2').innerHTML = '<div class="big">Br = ' + fmt(a.Br) + '</div><div>Br = Ec Pr: Ec = ' + fmtSci(B2.U * B2.U / (1500 * B2.T)) + ' (for c_p = 1500), Pr = ' + fmtSci(B2.m * 1500 / B2.k) + '</div><div>the gap H does not change Br</div>'; }
+  on(['m2m', 'm2U', 'm2k', 'm2T', 'm2H'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setP('m2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var U3 = 1, T3 = 20, FL = [['water', 1e-3, 0.6, 'c2'], ['lubricating oil', 0.1, 0.14, 'c3'], ['polymer melt', 1000, 0.2, 'c1']];
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 3) / 4.5; }, Y = function (e) { return pb - (pb - pt) * (e + 10) / 16; };
+    ctx.globalAlpha = 0.1; ctx.fillStyle = C.c1; ctx.fillRect(px0, pt, px1 - px0, Y(0) - pt); ctx.globalAlpha = 1; line(ctx, px0, Y(0), px1, Y(0), C.fg, 1.5, [5, 4]); text(ctx, 'Br = 1', px1 - 4, Y(0) + 14, C.fg, 'right', 12, 600);
+    [-9, -6, -3, 0, 3, 6].forEach(function (e) { text(ctx, '10' + sup(e), px0 - 6, Y(e) + 4, C.muted, 'right', 11); line(ctx, px0, Y(e), px0 + 4, Y(e), C.fg, 1); });
+    [-3, -2, -1, 0, 1].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    FL.forEach(function (f, i) { ctx.beginPath(); for (d = -3; d <= 1.5; d += 0.1) { var yy = Y(clamp(log10(f[1] * Math.pow(10, 2 * d) / (f[2] * T3)), -10, 6)); if (d === -3) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C[f[3]]; ctx.lineWidth = 3; ctx.stroke(); text(ctx, f[0], px0 + 10, pt + 16 + i * 17, C[f[3]], 'left', 12, 600); });
+    var xe = log10(U3); line(ctx, X(xe), pt, X(xe), pb, C.muted, 1, [3, 3]); FL.forEach(function (f) { disc(ctx, X(xe), Y(clamp(log10(f[1] * U3 * U3 / (f[2] * T3)), -10, 6)), 5, C[f[3]]); });
+    text(ctx, 'Brinkman number', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'plate speed U in m/s', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() { U3 = logv('m3U'); T3 = logv('m3T'); $('o3U').innerHTML = fmtU(U3); $('o3T').innerHTML = T3.toFixed(0) + ' K'; $('r3').innerHTML = FL.map(function (f) { var Br = f[1] * U3 * U3 / (f[2] * T3); return '<div><span class="' + f[3] + '">' + f[0] + ': Br = ' + fmtSci(Br) + '</span> ' + (Br > 1 ? '(friction heat matters)' : '') + '</div>'; }).join(''); }
+  on(['m3U', 'm3T'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); $('m3U').value = a[0]; $('m3T').value = a[1]; setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
