@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grashof Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Grashof Number Tutorial</h1>
+    <p class="lede">The Grashof number applies wherever temperature differences alone make a fluid move, with no pump or fan. Two things compete. <span class="c1">Buoyancy</span> lifts the warm, lighter fluid. <span class="c2">Viscosity</span> holds it back. Gr compares them, and it tells us whether natural convection is a slow creep or a strong rising current. It plays the role of the Reynolds number in natural convection. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1r">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1r">Warm fluid rises along a hot wall</h2>
+<p>Fluid next to a hot vertical wall warms up, expands and becomes lighter than the fluid around it. Its weight deficit is the <span class="c1">buoyancy force</span>, ρgβΔT per unit volume, which pushes it upward. <span class="c2">Viscosity</span> resists the motion, both against the wall and against the still fluid on the outside. The thin rising layer, of thickness about <span class="c1">L Gr<sup>−1/4</sup></span>, is the result. The arrows show the speed of the rise and the particles move in step with them. The layer is drawn several times thicker than it really is, so that it can be seen.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A hot vertical wall with a rising layer of warm fluid and moving particles"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1.5,-0.5,-4.8,-2.5" type="button">Air, hot wall</button><button class="btn" data-p1="1,-1,-6,-3.7" type="button">Water, warm plate</button><button class="btn" data-p1="1,-1,-3,-3.3" type="button">Thick oil, warm plate</button><button class="btn" data-p1="2,0,-4.8,-2.5" type="button">Air, hot radiator</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="r1T">Temperature difference ΔT <output id="o1T"></output></label><input id="r1T" type="range" min="0" max="2.3" step="0.01" value="1.5"></div>
+      <div class="ctl"><label for="r1L">Wall height L <output id="o1L"></output></label><input id="r1L" type="range" min="-2" max="0.5" step="0.01" value="-0.5"></div>
+      <div class="ctl"><label for="r1v">Kinematic viscosity ν <output id="o1v"></output></label><input id="r1v" type="range" min="-6.2" max="-3" step="0.01" value="-4.8"></div>
+      <div class="ctl"><label for="r1b">Expansion coefficient β <output id="o1b"></output></label><input id="r1b" type="range" min="-4" max="-2" step="0.01" value="-2.5"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2r">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2r">The ratio is the Grashof number</h2>
+<p>Two accelerations decide the flow. Buoyancy pushes with <span class="c1">gβΔT</span>. Viscosity, over a length L, can only resist with the acceleration scale <span class="c2">ν²/L³</span>. Their ratio is</p><span class="eq">Gr = gβΔT / (ν²/L³) = gβΔT L³ / ν²</span><p>It is often described as the ratio of buoyancy to viscous forces, and it plays the same role in natural convection that the Reynolds number plays in forced flow. Because L enters as a cube, a bigger wall greatly raises Gr. The tilt follows log<sub>10</sub>(Gr).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the buoyant acceleration and the viscous acceleration scale"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1.5,-0.5,-4.8,-2.5" type="button">Air, hot wall</button><button class="btn" data-p2="1,-1,-6,-3.7" type="button">Water, warm plate</button><button class="btn" data-p2="1,-1,-3,-3.3" type="button">Thick oil, warm plate</button><button class="btn" data-p2="2,0,-4.8,-2.5" type="button">Air, hot radiator</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="r2T">Temperature difference ΔT <output id="o2T"></output></label><input id="r2T" type="range" min="0" max="2.3" step="0.01" value="1.5"></div>
+      <div class="ctl"><label for="r2L">Wall height L <output id="o2L"></output></label><input id="r2L" type="range" min="-2" max="0.5" step="0.01" value="-0.5"></div>
+      <div class="ctl"><label for="r2v">Kinematic viscosity ν <output id="o2v"></output></label><input id="r2v" type="range" min="-6.2" max="-3" step="0.01" value="-4.8"></div>
+      <div class="ctl"><label for="r2b">Expansion coefficient β <output id="o2b"></output></label><input id="r2b" type="range" min="-4" max="-2" step="0.01" value="-2.5"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3r">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3r">Laminar or turbulent natural convection</h2>
+<p>On a vertical wall, the rising layer stays smooth while Gr Pr is below about 10<sup>9</sup>, and it becomes turbulent above that. In the laminar range the average Nusselt number follows <span class="c1">Nu = 0.59 (Gr Pr)<sup>1/4</sup></span>, and in the turbulent range <span class="c1">Nu = 0.10 (Gr Pr)<sup>1/3</sup></span>. The curve for the chosen Pr is shown with the other fluids in grey. The shaded region is turbulent.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A plot of the Nusselt number against the Grashof number for natural convection on a vertical wall with a shaded turbulent region"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="7,-0.15" type="button">Air, small object</button><button class="btn" data-p3="9,-0.15" type="button">Air, a wall</button><button class="btn" data-p3="9,0.85" type="button">Water, medium</button><button class="btn" data-p3="11,0.85" type="button">Water, large</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="r3G">Grashof number Gr <output id="o3G"></output></label><input id="r3G" type="range" min="2" max="12" step="0.01" value="8"></div>
+      <div class="ctl"><label for="r3P">Prandtl number Pr <output id="o3P"></output></label><input id="r3P" type="range" min="-0.5" max="3" step="0.01" value="-0.15"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Gr</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 10⁴</td><td>Weak natural convection. Viscosity dominates and the flow is slow and smooth.</td><td>Small heated wires, tiny objects.</td></tr><tr><td>10⁴ – 10⁹</td><td>Laminar natural convection. A smooth rising layer.</td><td>Hot cups, small plates, lab apparatus.</td></tr><tr><td>> 10⁹</td><td>Turbulent natural convection. The layer breaks up into eddies and Nu rises faster.</td><td>Walls, radiators, tall buildings, furnaces.</td></tr><tr><td>Gr / Re² ~ 1</td><td>Mixed convection: buoyancy and the forced flow matter equally.</td><td>Slow flow past a hot surface.</td></tr></tbody></table></div>
+    <p class="note">The expansion coefficient β is about 1/T for an ideal gas (about 3.3 × 10⁻³ per K for air at room temperature) and between 10⁻⁴ and 10⁻³ per K for common liquids. The Grashof number is defined with the temperature difference ΔT between the wall and the fluid far away, and with the height of the wall as L. For flows driven by a concentration difference, the thermal Gr is replaced by the solutal Grashof number. The boundary-layer thickness is drawn from the laminar similarity solution, enlarged several times, and the actual flow becomes turbulent when Gr Pr exceeds about 10⁹.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  function cond(p) { var a = {}; a.T = logv(p + 'T'); a.L = logv(p + 'L'); a.v = logv(p + 'v'); a.b = logv(p + 'b'); $('o' + p.charAt(1) + 'T').innerHTML = a.T.toFixed(a.T < 10 ? 1 : 0) + ' K'; $('o' + p.charAt(1) + 'L').innerHTML = fmtLen(a.L); $('o' + p.charAt(1) + 'v').innerHTML = fmtSci(a.v) + ' m²/s'; $('o' + p.charAt(1) + 'b').innerHTML = fmtSci(a.b) + ' /K'; a.Gr = 9.81 * a.b * a.T * Math.pow(a.L, 3) / (a.v * a.v); return a; }
+  var G1 = { Gr: 1e6, T: 30, L: 0.3, v: 1.6e-5, b: 3.3e-3 }, P1 = [];
+  for (var i = 0; i < 70; i++) P1.push({ y: rnd(), d: rnd() });
+  var s1 = scene('c1', function (w) { return w < 520 ? 1.0 : 0.55; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, x0 = w * 0.3, yb = h * 0.92, Lp = h * 0.82, n = 40, j, dm = 0.4 * w;
+    var dl = function (f) { return Math.min(dm, 6 * 3.93 * Lp * Math.pow(Math.max(f, 0.01), 0.25) * Math.pow(G1.Gr, -0.25)); };
+    rect(ctx, x0 - 14, yb - Lp, 14, Lp, C.c1, 0.9); line(ctx, x0, yb - Lp, x0, yb, C.fg, 2);
+    for (j = 0; j < n; j++) { var f = (j + 0.5) / n, d0 = Math.max(dl(f), 2); for (var q = 0; q < 12; q++) rect(ctx, x0 + d0 * q / 12, yb - Lp * (j + 1) / n, d0 / 12 + 0.8, Lp / n + 1, tcol(0.95 - 0.9 * q / 12), 0.9 * (1 - q / 14)); }
+    var U = Math.sqrt(9.81 * G1.b * G1.T * G1.L), sp = 0.12 + 0.15 * clamp(log10(U * 100) / 2.5, 0, 1);
+    P1.forEach(function (p) { p.y += sp * s.dt0 * (0.4 + 1.2 * Math.sin(Math.PI * Math.min(1, p.d + 0.15)) * 0.8 + 0.2) / 1.0; if (p.y > 1) { p.y = 0; p.d = rnd(); } var d1 = dl(Math.max(p.y, 0.02)); disc(ctx, x0 + 6 + p.d * d1 * 1.1, yb - p.y * Lp, 3, tcol(0.9 - 0.7 * p.d), 0.85); });
+    var al = 14 + 0.2 * h * clamp(log10(U * 100) / 3, 0.05, 1); var ax = Math.max(x0 + dm * 0.6 + 40, w * 0.62); arrow(ctx, ax, yb - Lp * 0.2, ax, yb - Lp * 0.2 - al, C.c1, 5); text(ctx, 'rise speed', ax, yb - Lp * 0.2 + 20, C.c1, 'center', 12, 600); text(ctx, '~ ' + fmtU(U), ax, yb - Lp * 0.2 + 36, C.c1, 'center', 12, 600);
+    text(ctx, 'hot wall, height L = ' + fmtLen(G1.L), x0 - 14, yb + 16, C.fg, 'left', 12); text(ctx, 'Gr = ' + fmt(G1.Gr), 12, 22, C.fg, 'left', 14, 700);
+    text(ctx, 'true layer thickness at the top ≈ ' + fmtLen(3.93 * G1.L * Math.pow(G1.Gr, -0.25)), 12, 42, C.c2, 'left', 12, 600);
+  }, function (s, dt) { s.dt0 = dt; });
+  s1.dt0 = 0;
+  function setA() { var a = cond('r1'); G1 = a; $('r1').innerHTML = '<div class="big">Gr = ' + fmt(a.Gr) + '</div><div>' + (a.Gr < 1e4 ? '<span class="c2">viscosity wins: slow, thick layer</span>' : a.Gr < 1e9 ? 'laminar natural convection' : '<span class="c1">turbulent natural convection</span>') + '</div><div>thickness / height = ' + fmt(3.93 * Math.pow(a.Gr, -0.25)) + '</div>'; }
+  on(['r1T', 'r1L', 'r1v', 'r1b'], setA, s1);
+  function setP(pfx, a) { ['T', 'L', 'v', 'b'].forEach(function (k, i) { $(pfx + k).value = a[i]; }); }
+  press('[data-p1]', function (b) { return function () { setP('r1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var G2 = { T: 30, L: 0.3, v: 1.6e-5, b: 3.3e-3 }, f2 = function (x) { return clamp((log10(x) + 8) / 12, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var ab = 9.81 * G2.b * G2.T, av = G2.v * G2.v / Math.pow(G2.L, 3), Gr = ab / av;
+    return { ratio: Gr, title: 'Gr = ' + fmt(Gr), hi: 'buoyancy is larger', lo: 'viscosity is larger',
+      L: { name: 'buoyancy', txt: 'gβΔT = ' + fmtSci(ab) + ' m/s²', col: 'c1', f: f2(ab) }, R: { name: 'viscosity', txt: 'ν²/L³ = ' + fmtSci(av) + ' m/s²', col: 'c2', f: f2(av) } };
+  });
+  function setB() { var a = cond('r2'); G2 = a; $('r2').innerHTML = '<div class="big">Gr = ' + fmt(a.Gr) + '</div><div>log₁₀ Gr = ' + log10(a.Gr).toFixed(2) + '</div><div>Ra = Gr Pr; critical Gr Pr ≈ 10⁹ for a vertical wall</div>'; }
+  on(['r2T', 'r2L', 'r2v', 'r2b'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setP('r2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Gr3 = 1e8, Pr3 = 0.7;
+  function nuV(Ra) { return Ra < 1e9 ? 0.59 * Math.pow(Ra, 0.25) : 0.1 * Math.pow(Ra, 1 / 3); }
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * (e - 2) / 10; }, Y = function (e) { return pb - (pb - pt) * (e - 0.5) / 3.3; };
+    var xc = clamp(X(9 - log10(Pr3)), px0, px1); ctx.globalAlpha = 0.12; ctx.fillStyle = C.c1; ctx.fillRect(xc, pt, px1 - xc, pb - pt); ctx.globalAlpha = 1; text(ctx, 'turbulent, Gr Pr > 10⁹', px1 - 6, pt + 16, C.c1, 'right', 12, 600);
+    [1, 2, 3].forEach(function (e) { line(ctx, px0, Y(e), px1, Y(e), C.line, 1); text(ctx, '10' + sup(e), px0 - 6, Y(e) + 4, C.muted, 'right', 11); });
+    [2, 4, 6, 8, 10, 12].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    [0.7, 7, 100].forEach(function (pr) { ctx.beginPath(); for (d = 2; d <= 12.01; d += 0.1) { var yy = Y(log10(nuV(Math.pow(10, d) * pr))); if (d === 2) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.stroke(); });
+    ctx.beginPath(); for (d = 2; d <= 12.01; d += 0.1) { var y2 = Y(log10(nuV(Math.pow(10, d) * Pr3))); if (d === 2) ctx.moveTo(X(d), y2); else ctx.lineTo(X(d), y2); } ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.stroke();
+    var xe = log10(Gr3), ye = Y(log10(nuV(Gr3 * Pr3))); line(ctx, X(xe), ye, X(xe), pb, C.muted, 1, [3, 3]); disc(ctx, X(xe), ye, 6, C.fg);
+    text(ctx, 'average Nusselt number Nu', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Grashof number Gr', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() { Gr3 = logv('r3G'); Pr3 = logv('r3P'); $('o3G').innerHTML = fmtSci(Gr3); $('o3P').innerHTML = fmt(Pr3); var Ra = Gr3 * Pr3; $('r3').innerHTML = '<div class="big">Nu = ' + fmt(nuV(Ra)) + '</div><div>Gr Pr = ' + fmtSci(Ra) + '</div><div>' + (Ra < 1e9 ? '<span class="c2">laminar: Nu = 0.59 (Gr Pr)<sup>1/4</sup></span>' : '<span class="c1">turbulent: Nu = 0.10 (Gr Pr)<sup>1/3</sup></span>') + '</div>'; }
+  on(['r3G', 'r3P'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); $('r3G').value = a[0]; $('r3P').value = a[1]; setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
