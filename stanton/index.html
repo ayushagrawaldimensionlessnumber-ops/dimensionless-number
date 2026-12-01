@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stanton Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Stanton Number Tutorial</h1>
+    <p class="lede">The Stanton number applies wherever a flowing fluid is heated or cooled by a wall. Two things compete. <span class="c1">The wall</span> passes heat into the fluid through a thin layer. <span class="c2">The flow</span> could carry far more heat away in its bulk motion. St compares the heat actually passed on with the heat the flow could carry, and it tells us how quickly the fluid warms up as it travels. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1t">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1t">Heat passed on, heat that could be carried</h2>
+<p>A fluid flows through a tube with a hot wall. Per square metre, the wall passes heat into the fluid at the rate <span class="c1">q = hΔT</span>. The flow itself could carry, per square metre of its cross-section, <span class="c2">ρc<sub>p</sub>UΔT</span>: this is the heat needed to raise all the fluid passing by through ΔT. The orange arrows from the wall and the blue arrow along the tube are drawn on one logarithmic scale. The colour of the fluid shows its temperature along a tube 50 diameters long.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A heated tube with arrows for the heat from the wall and the heat carried by the flow, and fluid colour changing along the tube"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1.7,1,3.1" type="button">Air in a duct</button><button class="btn" data-p1="3.4,0,6.62" type="button">Water in a pipe</button><button class="btn" data-p1="2.2,-1.2,6.25" type="button">Slow oil</button><button class="btn" data-p1="3.9,1,6.6" type="button">Fast water, high h</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="t1h">Heat transfer coefficient h <output id="o1h"></output></label><input id="t1h" type="range" min="0.5" max="4" step="0.01" value="1.7"></div>
+      <div class="ctl"><label for="t1U">Velocity U <output id="o1U"></output></label><input id="t1U" type="range" min="-2" max="1" step="0.01" value="1"></div>
+      <div class="ctl"><label for="t1c">Heat capacity ρc_p <output id="o1c"></output></label><input id="t1c" type="range" min="3" max="6.7" step="0.01" value="3.1"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2t">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2t">The ratio is the Stanton number</h2>
+<p>Dividing the first by the second gives</p><span class="eq">St = hΔT / (ρc<sub>p</sub>UΔT) = h / (ρc<sub>p</sub>U)</span><p>St is the fraction of the heat the flow could carry that the wall actually passes into it, per unit of dimensionless length. It is small, because a fast, heavy flow carries much more than a thin wall layer can hand over, and it falls when the flow speeds up. For a tube of length L, the fluid warms up by a fraction 1 − e<sup>−4St·L/D</sup> of the way to the wall temperature. The balance uses ΔT = 20 K and tilts with log<sub>10</sub>(St).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing heat passed on by the wall and the heat that the flow could carry"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1.7,1,3.1" type="button">Air in a duct</button><button class="btn" data-p2="3.4,0,6.62" type="button">Water in a pipe</button><button class="btn" data-p2="2.2,-1.2,6.25" type="button">Slow oil</button><button class="btn" data-p2="3.9,1,6.6" type="button">Fast water, high h</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="t2h">Heat transfer coefficient h <output id="o2h"></output></label><input id="t2h" type="range" min="0.5" max="4" step="0.01" value="1.7"></div>
+      <div class="ctl"><label for="t2U">Velocity U <output id="o2U"></output></label><input id="t2U" type="range" min="-2" max="1" step="0.01" value="1"></div>
+      <div class="ctl"><label for="t2c">Heat capacity ρc_p <output id="o2c"></output></label><input id="t2c" type="range" min="3" max="6.7" step="0.01" value="3.1"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3t">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3t">Stanton number from the correlations</h2>
+<p>St is linked to the Nusselt number by <span class="c1">St = Nu / (Re Pr)</span>. In laminar flow Nu = 3.66, so St falls steadily as Re rises. In turbulent flow Dittus–Boelter gives St = 0.023 Re<sup>−0.2</sup> Pr<sup>−0.6</sup>, which falls only slowly. The upper strip shows the temperature of the fluid along a tube of length L/D set by the third slider. A bigger St or a longer tube lets the fluid reach the wall temperature.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A tube coloured by fluid temperature and a plot of the Stanton number against the Reynolds number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="3.3,-0.15,1.5" type="button">Air, laminar</button><button class="btn" data-p3="4.3,0.85,2" type="button">Water, turbulent</button><button class="btn" data-p3="4.3,-0.15,2" type="button">Air, turbulent</button><button class="btn" data-p3="5.3,2,1.5" type="button">Oil, fast</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="t3R">Reynolds number Re <output id="o3R"></output></label><input id="t3R" type="range" min="2" max="6" step="0.01" value="4.3"></div>
+      <div class="ctl"><label for="t3P">Prandtl number Pr <output id="o3P"></output></label><input id="t3P" type="range" min="-0.5" max="3" step="0.01" value="0.85"></div>
+      <div class="ctl"><label for="t3D">Tube length L/D <output id="o3D"></output></label><input id="t3D" type="range" min="0" max="3" step="0.01" value="1.7"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>St</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>10⁻⁴ – 10⁻³</td><td>The flow carries far more heat than the wall hands over. The fluid hardly warms.</td><td>Fast gas in a short duct.</td></tr><tr><td>10⁻³ – 10⁻²</td><td>Typical turbulent forced convection in tubes and ducts.</td><td>Water or air in heat-exchanger tubes.</td></tr><tr><td>~ 10⁻²  or more</td><td>Very efficient transfer, or slow flow. The fluid quickly reaches the wall temperature.</td><td>Slow flow in a long tube, thin liquid films.</td></tr><tr><td>St ≈ f/8 Pr<sup>−2/3</sup></td><td>Reynolds–Colburn analogy: friction and heat transfer go together.</td><td>Predicting heat transfer from pressure drop.</td></tr></tbody></table></div>
+    <p class="note">The picture uses the average fluid temperature with a constant wall temperature, so the temperature of the fluid rises as 1 − exp(−4St·x/D). The Dittus–Boelter correlation is valid for Re above about 10 000. The Stanton number St<sub>h</sub> is often written as plain St, which must not be confused with the Strouhal number.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  var DTs = 20, NT = 50;
+  function nuT(Re, Pr) {
+    var lam = 3.66, tur = Math.max(0.023 * Math.pow(Re, 0.8) * Math.pow(Pr, 0.4), lam);
+    if (Re <= 2300) return lam; if (Re >= 4000) return tur; return lam + (tur - lam) * smooth((Re - 2300) / 1700);
+  }
+  function tube(ctx, x0, y0, wd, ht, St, LD, C, s) {
+    var wall = 5; rect(ctx, x0, y0 - wall, wd, wall, C.c1, 0.85); rect(ctx, x0, y0 + ht, wd, wall, C.c1, 0.85);
+    var n = 60; for (var i = 0; i < n; i++) { var f = (i + 0.5) / n, Tm = 1 - Math.exp(-4 * St * LD * f); rect(ctx, x0 + wd * i / n, y0, wd / n + 1, ht, tcol(0.04 + 0.92 * Tm), 0.92); }
+    if (s) for (var k = 0; k < 6; k++) { var px = ((s.t * 0.2 + k / 6) % 1); var Tm2 = 1 - Math.exp(-4 * St * LD * px); disc(ctx, x0 + px * wd, y0 + ht * (0.2 + 0.6 * ((k * 0.37) % 1)), 3, '#fff', 0.55); }
+    text(ctx, 'in', x0 - 4, y0 + ht / 2 + 4, C.muted, 'right', 12); text(ctx, 'out', x0 + wd + 4, y0 + ht / 2 + 4, C.muted, 'left', 12);
+  }
+  /* scene 1 */
+  var B1 = { h: 50, U: 10, c: 1260 }, fa = function (x, lo, hi) { return clamp((log10(x) - lo) / (hi - lo), 0.05, 1); };
+  var s1 = scene('c1', function (w) { return w < 520 ? 1.0 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, St = B1.h / (B1.c * B1.U), x0 = 40, x1 = w - 40, y0 = h * 0.32, ht = h * 0.3;
+    tube(ctx, x0, y0, x1 - x0, ht, St, NT, C, s);
+    var q = B1.h * DTs, m = B1.c * B1.U * DTs, ql = 12 + 0.16 * h * fa(q, 1, 5.5);
+    for (var a = 1; a <= 5; a++) { var xx = x0 + (x1 - x0) * a / 6; arrow(ctx, xx, y0 - 8 - ql, xx, y0 - 8, C.c1, 3); }
+    var ml = 20 + 0.55 * (x1 - x0) * fa(m, 1, 6.5); arrow(ctx, x0, y0 + ht + 40, x0 + ml, y0 + ht + 40, C.c2, 6);
+    text(ctx, 'wall passes on: q = hΔT = ' + fmtW(q), 12, 22, C.c1, 'left', 13, 600);
+    text(ctx, 'flow could carry: ρc_pUΔT = ' + fmtW(m), x0, y0 + ht + 68, C.c2, 'left', 13, 600);
+    text(ctx, 'fluid warms ' + (100 * (1 - Math.exp(-4 * St * NT))).toFixed(0) + '% towards wall temperature', 12, h - 10, C.muted, 'left', 12);
+  }, null);
+  function setA() {
+    B1.h = logv('t1h'); B1.U = logv('t1U'); B1.c = logv('t1c');
+    $('o1h').innerHTML = fmtH(B1.h); $('o1U').innerHTML = fmtU(B1.U); $('o1c').innerHTML = fmtSci(B1.c) + ' J/m³K';
+    var St = B1.h / (B1.c * B1.U); $('r1').innerHTML = '<div class="big">St = ' + fmtSci(St) + '</div><div>' + (St < 1e-3 ? '<span class="c2">the flow carries much more than the wall passes on</span>' : St < 1e-2 ? 'typical forced convection' : '<span class="c1">the wall passes on a large share of what the flow carries</span>') + '</div>';
+  }
+  on(['t1h', 't1U', 't1c'], setA, s1);
+  function setP(pfx, a) { setlog(pfx + 'h', Math.pow(10, +a[0])); setlog(pfx + 'U', Math.pow(10, +a[1])); setlog(pfx + 'c', Math.pow(10, +a[2])); }
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); $('t1h').value = a[0]; $('t1U').value = a[1]; $('t1c').value = a[2]; setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { h: 50, U: 10, c: 1260 }, f2 = function (q) { return clamp(log10(q) / 6.5, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var St = B2.h / (B2.c * B2.U), q = B2.h * DTs, m = B2.c * B2.U * DTs;
+    return { ratio: St, title: 'St = ' + fmtSci(St), hi: 'wall passes on more', lo: 'flow could carry more',
+      L: { name: 'wall passes on', txt: 'hΔT = ' + fmtW(q), col: 'c1', f: f2(q) }, R: { name: 'flow could carry', txt: 'ρc_pUΔT = ' + fmtW(m), col: 'c2', f: f2(m) } };
+  });
+  function setB() {
+    B2.h = logv('t2h'); B2.U = logv('t2U'); B2.c = logv('t2c'); $('o2h').innerHTML = fmtH(B2.h); $('o2U').innerHTML = fmtU(B2.U); $('o2c').innerHTML = fmtSci(B2.c) + ' J/m³K';
+    var St = B2.h / (B2.c * B2.U); $('r2').innerHTML = '<div class="big">St = ' + fmtSci(St) + '</div><div>log₁₀ St = ' + log10(St).toFixed(2) + '</div><div>4 St L/D with L/D = 50: ' + fmt(4 * St * 50) + '</div>';
+  }
+  on(['t2h', 't2U', 't2c'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('t2h').value = a[0]; $('t2U').value = a[1]; $('t2c').value = a[2]; setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Re3 = 2e4, Pr3 = 7, LD3 = 50;
+  var stOf = function (Re, Pr) { return nuT(Re, Pr) / (Re * Pr); };
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.2 : 0.7; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, St = stOf(Re3, Pr3), d;
+    tube(ctx, 40, h * 0.08, w - 80, h * 0.12, St, LD3, C, s);
+    var px0 = wide ? 0.1 * w : 0.17 * w, px1 = w - 16, pt = 0.36 * h, pb = 0.82 * h;
+    var X = function (e) { return px0 + (px1 - px0) * (e - 2) / 4; }, Y = function (e) { return pb - (pb - pt) * (e + 5) / 4.5; };
+    [-5, -4, -3, -2, -1, 0.5].forEach(function (e) { if (e <= -0.5) { line(ctx, px0, Y(e), px1, Y(e), C.line, 1); text(ctx, '10' + sup(e), px0 - 6, Y(e) + 4, C.muted, 'right', 11); } });
+    [2, 3, 4, 5, 6].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    [0.7, 7, 100].forEach(function (pr) { ctx.beginPath(); for (d = 2; d <= 6.01; d += 0.05) { var yy = Y(clamp(log10(stOf(Math.pow(10, d), pr)), -5, -0.5)); if (d === 2) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.stroke(); });
+    ctx.beginPath(); for (d = 2; d <= 6.01; d += 0.05) { var y2 = Y(clamp(log10(stOf(Math.pow(10, d), Pr3)), -5, -0.5)); if (d === 2) ctx.moveTo(X(d), y2); else ctx.lineTo(X(d), y2); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    var xe = log10(Re3), ye = Y(clamp(log10(St), -5, -0.5)); line(ctx, X(xe), ye, X(xe), pb, C.muted, 1, [3, 3]); disc(ctx, X(xe), ye, 6, C.fg);
+    text(ctx, 'Stanton number St', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Reynolds number Re', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+    text(ctx, 'fluid temperature along the tube, L/D = ' + fmt(LD3), 40, h * 0.08 + h * 0.12 + 20, C.muted, 'left', 12);
+  }, null);
+  function setC() {
+    Re3 = logv('t3R'); Pr3 = logv('t3P'); LD3 = logv('t3D'); $('o3R').innerHTML = fmt(Re3); $('o3P').innerHTML = fmt(Pr3); $('o3D').innerHTML = fmt(LD3);
+    var St = stOf(Re3, Pr3); $('r3').innerHTML = '<div class="big">St = ' + fmtSci(St) + '</div><div>Nu = ' + fmt(nuT(Re3, Pr3)) + ', Re Pr = ' + fmtSci(Re3 * Pr3) + '</div><div>the fluid reaches ' + (100 * (1 - Math.exp(-4 * St * LD3))).toFixed(0) + '% of the wall temperature at the exit</div>';
+  }
+  on(['t3R', 't3P', 't3D'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); $('t3R').value = a[0]; $('t3P').value = a[1]; $('t3D').value = a[2]; setC(); s3.dirty = true; }; });
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
