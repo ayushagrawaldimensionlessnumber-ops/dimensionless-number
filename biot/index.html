@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biot Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Biot Number Tutorial</h1>
+    <p class="lede">The Biot number applies wherever a solid is heated or cooled by a fluid around it. Two resistances compete. <span class="c2">The solid</span> resists the flow of heat to its surface. <span class="c1">The surface layer</span> resists the flow of heat into the fluid. Bi compares them, and it tells us whether the whole solid cools as one lump or the inside lags behind the surface. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1b">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1b">Hot inside or uniform?</h2>
+<p>A hot solid slab is dropped into a cold fluid. The heat has to make a journey in two steps. First it <span class="c2">conducts through the solid</span> to the surface, which is easy if the solid is thin and conducts well. Then it <span class="c1">leaves the surface by convection</span> into the fluid, which is easy if h is large. If the second step is slow, the inside has time to even out and the whole slab cools together. If the first step is slow, the surface cools and the middle stays hot. The picture shows the temperature of the slab as time goes on, and it repeats.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A hot slab cooling in a cold fluid, the inside temperature either uniform or strongly graded depending on the Biot number"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1.7,-2,1.7" type="button">Steel plate in air</button><button class="btn" data-p1="3.5,-1.3,1.7" type="button">Steel block in water</button><button class="btn" data-p1="3,-1.5,-0.3" type="button">Potato in boiling water</button><button class="btn" data-p1="3.5,-3,2.6" type="button">Thin copper sheet in water</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="b1h">Heat transfer coefficient h <output id="o1h"></output></label><input id="b1h" type="range" min="0" max="4" step="0.01" value="3.5"></div>
+      <div class="ctl"><label for="b1L">Half thickness L <output id="o1L"></output></label><input id="b1L" type="range" min="-3" max="-0.3" step="0.01" value="-1.3"></div>
+      <div class="ctl"><label for="b1k">Solid conductivity k_s <output id="o1k"></output></label><input id="b1k" type="range" min="-1" max="2.6" step="0.01" value="1.7"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2b">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2b">The ratio is the Biot number</h2>
+<p>Heat flowing out of the slab meets two resistances in series. The resistance of the solid is <span class="c2">L/k<sub>s</sub></span> and the resistance of the surface layer is <span class="c1">1/h</span>. Their ratio is</p><span class="eq">Bi = (L/k<sub>s</sub>) / (1/h) = hL / k<sub>s</sub></span><p>When Bi is small, the solid offers little resistance compared with the surface, so the inside is nearly uniform. When Bi is large, the solid is the bottleneck. The tilt follows log<sub>10</sub>(Bi). The balance is level when the two resistances are equal.</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the internal resistance of the solid with the resistance of the surface layer"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1.7,-2,1.7" type="button">Steel plate in air</button><button class="btn" data-p2="3.5,-1.3,1.7" type="button">Steel block in water</button><button class="btn" data-p2="3,-1.5,-0.3" type="button">Potato in boiling water</button><button class="btn" data-p2="3.5,-3,2.6" type="button">Thin copper sheet in water</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="b2h">Heat transfer coefficient h <output id="o2h"></output></label><input id="b2h" type="range" min="0" max="4" step="0.01" value="3.5"></div>
+      <div class="ctl"><label for="b2L">Half thickness L <output id="o2L"></output></label><input id="b2L" type="range" min="-3" max="-0.3" step="0.01" value="-1.3"></div>
+      <div class="ctl"><label for="b2k">Solid conductivity k_s <output id="o2k"></output></label><input id="b2k" type="range" min="-1" max="2.6" step="0.01" value="1.7"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3b">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3b">When can we treat the solid as one lump?</h2>
+<p>If the temperature inside is uniform, the whole solid cools as one lump, with the simple result <span class="c2">θ = e<sup>−Bi·Fo</sup></span>, where θ is the temperature difference from the fluid relative to the start and Fo is the Fourier number. The lump formula is exact only for Bi → 0. The plot compares it with the real centre temperature (solid) and the surface temperature (dotted) from a numerical solution. The two agree for Bi below 0.1, which is the usual rule for using a lumped model.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="Plots of the centre temperature, the surface temperature and the lumped prediction against the Fourier number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-2" type="button">Bi = 0.01</button><button class="btn" data-p3="-1" type="button">Bi = 0.1</button><button class="btn" data-p3="0" type="button">Bi = 1</button><button class="btn" data-p3="1.3" type="button">Bi = 20</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="b3B">Biot number Bi <output id="o3B"></output></label><input id="b3B" type="range" min="-2" max="1.7" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Bi</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 0.1</td><td>The solid is nearly uniform in temperature. A lumped model is accurate to about 5%.</td><td>Thin metal sheets, small copper parts, thermocouple beads.</td></tr><tr><td>0.1 – 1</td><td>Some temperature difference inside. The full conduction equation is needed.</td><td>Metal blocks in water, thick plates in air.</td></tr><tr><td>1 – 10</td><td>The inside lags behind the surface noticeably.</td><td>Large metal parts, bricks in air.</td></tr><tr><td>> 10</td><td>The surface follows the fluid at once. The inside is the slow part.</td><td>Food, wood, rock, ceramics, concrete.</td></tr></tbody></table></div>
+    <p class="note">The Biot number looks like the Nusselt number, but k here is the conductivity of the <i>solid</i>, k<sub>s</sub>, not of the fluid. For lumped-system analysis, L is taken as the volume divided by the surface area, V/A, which equals the half thickness of a slab with both sides cooled, and R/2 for a cylinder and R/3 for a sphere. The numerical solution here is for a slab of half thickness L with both faces cooled, and a constant h.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  function sim(Bi) {
+    var Bs = Math.min(Bi, 60), N = Bs < 0.3 ? 12 : 24, dx = 1 / N, r = Bs < 0.3 ? 0.25 : 0.1, dt = r * dx * dx, Fm = Math.min(400, Math.max(1.2, 3.2 / Bi)), steps = Math.ceil(Fm / dt), nf = 140, per = Math.max(1, Math.floor(steps / nf)), th = [], nt = [], i, k, fr = [], cen = [], sur = [];
+    for (i = 0; i <= N; i++) th.push(1);
+    fr.push(th.slice()); cen.push(1); sur.push(1);
+    for (k = 1; k <= steps; k++) {
+      nt[0] = th[0] + r * 2 * (th[1] - th[0]);
+      for (i = 1; i < N; i++) nt[i] = th[i] + r * (th[i + 1] - 2 * th[i] + th[i - 1]);
+      nt[N] = th[N] + r * (2 * th[N - 1] - 2 * th[N] - 2 * dx * Bs * th[N]);
+      var tmp = th; th = nt; nt = tmp;
+      if (k % per === 0) { fr.push(th.slice()); cen.push(th[0]); sur.push(th[N]); }
+    }
+    return { fr: fr, cen: cen, sur: sur, Fm: Fm, N: N, per: per, steps: steps, dt: dt };
+  }
+  var S1 = sim(1), t1 = 0;
+  /* scene 1 */
+  var B1 = 0.1;
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, N = S1.N, nfr = S1.fr.length, cyc = 10, tt = (s.t % cyc) / cyc, hold = 0.12, u = clamp(tt / (1 - hold), 0, 1), fi = Math.floor(u * (nfr - 1)), th = S1.fr[fi];
+    var sx0 = w * 0.3, sx1 = w * 0.7, y0 = h * 0.08, ht = h * 0.34, cx = (sx0 + sx1) / 2, hw = (sx1 - sx0) / 2, i, j;
+    rect(ctx, 0, y0, sx0, ht, tcol(0.04), 0.5); rect(ctx, sx1, y0, w - sx1, ht, tcol(0.04), 0.5);
+    for (i = 0; i < N; i++) for (j = 0; j < 2; j++) { var xa = j ? cx + hw * i / N : cx - hw * (i + 1) / N; var v = (th[i] + th[i + 1]) / 2; rect(ctx, xa, y0, hw / N + 1, ht, tcol(0.04 + 0.92 * v), 1); }
+    ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.strokeRect(sx0, y0, sx1 - sx0, ht);
+    text(ctx, 'cold fluid', 8, y0 + ht / 2 + 4, C.c2, 'left', 12, 600); text(ctx, 'cold fluid', w - 8, y0 + ht / 2 + 4, C.c2, 'right', 12, 600); text(ctx, 'hot solid slab', cx, y0 + ht + 16, C.fg, 'center', 12, 600);
+    var px0 = w * 0.1, px1 = w * 0.9, pt = h * 0.6, pb = h * 0.88, X = function (x) { return px0 + (px1 - px0) * (x + 1) / 2; }, Y = function (v) { return pb - (pb - pt) * v; };
+    line(ctx, px0, pb, px1, pb, C.fg, 1.5); line(ctx, px0, pt, px0, pb, C.fg, 1.5); text(ctx, '1', px0 - 6, pt + 4, C.muted, 'right', 11); text(ctx, '0', px0 - 6, pb + 4, C.muted, 'right', 11);
+    ctx.beginPath(); for (i = 0; i <= N; i++) { var xx = -1 + i / N; } for (i = N; i >= 0; i--) { var xl = -i / N; if (i === N) ctx.moveTo(X(xl), Y(th[i])); else ctx.lineTo(X(xl), Y(th[i])); } for (i = 1; i <= N; i++) ctx.lineTo(X(i / N), Y(th[i])); ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, 'temperature across the slab (1 = start, 0 = fluid)', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'centre', X(0), pb + 18, C.muted, 'center', 12); text(ctx, 'surface', X(-1), pb + 18, C.muted, 'center', 12); text(ctx, 'surface', X(1), pb + 18, C.muted, 'center', 12);
+    text(ctx, 'Fo = ' + (u * S1.Fm).toFixed(S1.Fm < 5 ? 2 : 1), w - 8, 16, C.fg, 'right', 12, 600);
+  }, null);
+  function setA() {
+    var h = logv('b1h'), L = logv('b1L'), k = logv('b1k'); B1 = h * L / k; $('o1h').innerHTML = fmtH(h); $('o1L').innerHTML = fmtLen(L); $('o1k').innerHTML = fmtK(k);
+    S1 = sim(B1); $('r1').innerHTML = '<div class="big">Bi = ' + fmt(B1) + '</div><div>' + (B1 < 0.1 ? '<span class="c1">uniform inside: a lumped model works</span>' : B1 < 1 ? 'a moderate gradient inside' : '<span class="c2">the inside lags: strong gradient</span>') + '</div>';
+  }
+  on(['b1h', 'b1L', 'b1k'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); $('b1h').value = a[0]; $('b1L').value = a[1]; $('b1k').value = a[2]; setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { h: 3162, L: 0.05, k: 50 }, f2 = function (x) { return clamp((log10(x) + 6) / 8, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var Ri = B2.L / B2.k, Rs = 1 / B2.h, Bi = Ri / Rs;
+    return { ratio: Bi, title: 'Bi = ' + fmt(Bi), hi: 'the solid is the bottleneck', lo: 'the surface is the bottleneck',
+      L: { name: 'solid', txt: 'L/k_s = ' + fmtSci(Ri) + ' m²K/W', col: 'c2', f: f2(Ri) }, R: { name: 'surface', txt: '1/h = ' + fmtSci(Rs) + ' m²K/W', col: 'c1', f: f2(Rs) } };
+  });
+  function setB() { B2.h = logv('b2h'); B2.L = logv('b2L'); B2.k = logv('b2k'); $('o2h').innerHTML = fmtH(B2.h); $('o2L').innerHTML = fmtLen(B2.L); $('o2k').innerHTML = fmtK(B2.k); var Bi = B2.h * B2.L / B2.k; $('r2').innerHTML = '<div class="big">Bi = ' + fmt(Bi) + '</div><div>' + (Bi < 0.1 ? '<span class="c1">lumped model allowed</span>' : '<span class="c2">use the full conduction equation</span>') + '</div>'; }
+  on(['b2h', 'b2L', 'b2k'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('b2h').value = a[0]; $('b2L').value = a[1]; $('b2k').value = a[2]; setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Bi3 = 1, S3 = sim(1);
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h, X = function (f) { return px0 + (px1 - px0) * f / S3.Fm; }, Y = function (v) { return pb - (pb - pt) * v; }, i, n = S3.cen.length;
+    [0, 0.5, 1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v.toFixed(1), px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    axes(ctx, px0, px1, pt, pb, C); [0, 0.25, 0.5, 0.75, 1].forEach(function (f) { var fv = f * S3.Fm; text(ctx, fv < 10 ? fv.toFixed(2) : fv.toFixed(0), X(fv), pb + 18, C.muted, 'center', 11); });
+    ctx.beginPath(); for (i = 0; i <= 120; i++) { var fo = S3.Fm * i / 120; var yy = Y(Math.exp(-Bi3 * fo)); if (i) ctx.lineTo(X(fo), yy); else ctx.moveTo(X(fo), yy); } ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); for (i = 0; i < n; i++) { var f2 = S3.Fm * i / (n - 1), y2 = Y(S3.sur[i]); if (i) ctx.lineTo(X(f2), y2); else ctx.moveTo(X(f2), y2); } ctx.strokeStyle = C.muted; ctx.lineWidth = 2; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); for (i = 0; i < n; i++) { var f3 = S3.Fm * i / (n - 1), y3 = Y(S3.cen[i]); if (i) ctx.lineTo(X(f3), y3); else ctx.moveTo(X(f3), y3); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, '— centre (numerical)', px1 - 6, pt + 14, C.c1, 'right', 12, 600); text(ctx, '- - lumped, e^(−Bi Fo)', px1 - 6, pt + 32, C.c2, 'right', 12, 600); text(ctx, '· · surface (numerical)', px1 - 6, pt + 50, C.muted, 'right', 12, 600);
+    text(ctx, 'temperature difference from the fluid, relative to start', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Fourier number Fo = αt/L²', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() { Bi3 = logv('b3B'); $('o3B').innerHTML = fmt(Bi3); S3 = sim(Bi3); var fo = Math.min(S3.Fm / 3, 1), k = Math.round(S3.cen.length / 3); var err = Math.abs(S3.cen[k] - Math.exp(-Bi3 * S3.Fm * k / (S3.cen.length - 1))); $('r3').innerHTML = '<div class="big">Bi = ' + fmt(Bi3) + '</div><div>' + (Bi3 < 0.1 ? '<span class="c1">lumped and numerical curves agree</span>' : Bi3 < 1 ? 'the lumped model is starting to fail' : '<span class="c2">the lumped model fails: the centre lags the surface</span>') + '</div><div>error of the lumped centre temperature at one third of the time: ' + (100 * err).toFixed(0) + '% of the start difference</div>'; }
+  on(['b3B'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('b3B', Math.pow(10, +b.getAttribute('data-p3'))); setC(); s3.dirty = true; }; });
+  setA(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
