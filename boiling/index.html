@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boiling Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Boiling Number Tutorial</h1>
+    <p class="lede">The Boiling number applies to a liquid that boils as it flows through a heated tube, as in a boiler or a refrigerator evaporator. Two quantities compete. <span class="c1">The heat flux</span> from the wall turns liquid into vapour. <span class="c2">The flow</span> brings fresh liquid, and boiling all of it needs the heat G h<sub>fg</sub>. Bl compares them, and it tells us how fast the vapour builds up along the tube and when the liquid runs out. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1l">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1l">Boiling as the liquid flows along</h2>
+<p>Liquid flows through a heated tube. Every watt of heat that goes through the wall turns some liquid into vapour. Over the whole tube, the heat supplied is <span class="c1">q″πDL</span>, and the heat that would be needed to boil all the liquid that flows through is <span class="c2">G (πD²/4) h<sub>fg</sub></span>. Their ratio is the vapour quality at the exit, x = 4 Bl L/D, the fraction of the mass that has turned to vapour. The picture shows bubbles appearing along the tube. If the quality reaches one, the liquid is all gone, and the wall becomes dry and overheats.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A heated tube with liquid entering on the left and more vapour bubbles appearing along it, with a dry section when the quality reaches one"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="4.7,2.5,5.3,2" type="button">R134a evaporator</button><button class="btn" data-p1="5.5,3.2,6.35,2.3" type="button">Water boiler tube</button><button class="btn" data-p1="5.2,2,6.35,1.7" type="button">Water, high heat, low flow</button><button class="btn" data-p1="3.7,3.3,5.3,2" type="button">Gentle heating, high flow</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l1q">Heat flux q″ <output id="o1q"></output></label><input id="l1q" type="range" min="3" max="6" step="0.01" value="4.7"></div>
+      <div class="ctl"><label for="l1G">Mass flux G <output id="o1G"></output></label><input id="l1G" type="range" min="1.5" max="3.6" step="0.01" value="2.5"></div>
+      <div class="ctl"><label for="l1h">Latent heat h_fg <output id="o1h"></output></label><input id="l1h" type="range" min="5" max="6.4" step="0.01" value="5.3"></div>
+      <div class="ctl"><label for="l1D">Tube length L/D <output id="o1D"></output></label><input id="l1D" type="range" min="1" max="3" step="0.01" value="2"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2l">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2l">The ratio is the Boiling number</h2>
+<p>Per unit of cross-section of the flow, the heat that the wall delivers is <span class="c1">q″</span> per unit of wall area, and the heat that is needed to boil all the passing liquid is <span class="c2">G h<sub>fg</sub></span>. Their ratio is</p><span class="eq">Bl = q″ / (G h<sub>fg</sub>)</span><p>Bl is the fraction of the flow that is evaporated per unit of dimensionless length: after a length L/D the vapour quality is 4 Bl L/D. It is also the quantity that decides how violently the wall boils. The tilt follows log<sub>10</sub>(Bl).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the wall heat flux with the heat needed to boil the flowing liquid"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="4.7,2.5,5.3,2" type="button">R134a evaporator</button><button class="btn" data-p2="5.5,3.2,6.35,2.3" type="button">Water boiler tube</button><button class="btn" data-p2="5.2,2,6.35,1.7" type="button">Water, high heat, low flow</button><button class="btn" data-p2="3.7,3.3,5.3,2" type="button">Gentle heating, high flow</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l2q">Heat flux q″ <output id="o2q"></output></label><input id="l2q" type="range" min="3" max="6" step="0.01" value="4.7"></div>
+      <div class="ctl"><label for="l2G">Mass flux G <output id="o2G"></output></label><input id="l2G" type="range" min="1.5" max="3.6" step="0.01" value="2.5"></div>
+      <div class="ctl"><label for="l2h">Latent heat h_fg <output id="o2h"></output></label><input id="l2h" type="range" min="5" max="6.4" step="0.01" value="5.3"></div>
+      <div class="ctl"><label for="l2D">Tube length L/D <output id="o2D"></output></label><input id="l2D" type="range" min="1" max="3" step="0.01" value="2"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3l">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3l">Vapour quality along the tube</h2>
+<p>The lines show the vapour quality x = 4 Bl z/D along the tube for several Bl. The quality grows steadily, until it reaches 1 (all vapour). Typically, a tube must stay below x ≈ 0.8 to avoid dry-out. The tube length at which this happens is L/D = 0.2/Bl. A larger Bl means a shorter tube before the liquid runs out. Slide Bl, and the red limit marks the dry-out length.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A plot of the vapour quality against the position along the tube for different boiling numbers, with a dry-out limit"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-3.5" type="button">Bl = 0.0003</button><button class="btn" data-p3="-3" type="button">Bl = 0.001</button><button class="btn" data-p3="-2.5" type="button">Bl = 0.003</button><button class="btn" data-p3="-2" type="button">Bl = 0.01</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l3B">Boiling number Bl <output id="o3B"></output></label><input id="l3B" type="range" min="-4" max="-1.5" step="0.01" value="-3"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Bl</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≈ 10⁻⁵ – 10⁻⁴</td><td>Gentle evaporation. Only a little of the liquid boils in a long tube.</td><td>Large heat-exchanger evaporators.</td></tr><tr><td>≈ 10⁻⁴ – 10⁻³</td><td>Typical flow boiling. Quality rises along a tube of 10 to 100 diameters.</td><td>Refrigerant evaporators, steam generators.</td></tr><tr><td>≈ 10⁻³ – 10⁻²</td><td>Intense boiling. The tube must be short or the flow strong.</td><td>Boiler tubes, nuclear fuel channels.</td></tr><tr><td>> 10⁻²</td><td>The liquid runs out within a few diameters: dry-out and overheating.</td><td>Compact cooling of electronics, rocket nozzles.</td></tr></tbody></table></div>
+    <p class="note">Bl is also called the boiling number or the heat-flux number. The relation x = 4 Bl z/D comes from an energy balance on a tube of constant heat flux, starting with saturated liquid; with subcooled liquid at the inlet, the quality starts later. The dry-out limit x ≈ 0.8 is only a typical figure, the actual value depends on the pressure and the flow regime. In flow-boiling correlations, Bl appears together with the Lockhart–Martinelli parameter and the convection number.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  function rd(p) { var a = {}; ['q', 'G', 'h', 'D'].forEach(function (c) { a[c] = logv(p + c); }); var o = p.charAt(1); $('o' + o + 'q').innerHTML = fmtW(a.q); $('o' + o + 'G').innerHTML = fmt(a.G) + ' kg/m²s'; $('o' + o + 'h').innerHTML = fmtSci(a.h) + ' J/kg'; $('o' + o + 'D').innerHTML = fmt(a.D); a.Bl = a.q / (a.G * a.h); return a; }
+  var B1 = { q: 5e4, G: 316, h: 2e5, D: 100, Bl: 0.0008 }, P1 = [];
+  for (var i = 0; i < 110; i++) P1.push({ x: rnd(), y: rnd() });
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.7 : 0.4; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, x0 = 20, x1 = w - 20, wd = x1 - x0, ty = h * 0.3, th = h * 0.36, Bl = B1.Bl, LD = B1.D, i, n = 70, xe = 4 * Bl * LD;
+    var xq = function (f) { return Math.min(1, 4 * Bl * LD * f); };
+    for (i = 0; i < n; i++) { var f = (i + 0.5) / n, x = xq(f), dry = (4 * Bl * LD * f) >= 0.99; rect(ctx, x0 + wd * i / n, ty, wd / n + 1, th, dry ? tcol(0.92) : tcol(0.1 + 0.12 * x), dry ? 0.8 : 0.5); }
+    rect(ctx, x0, ty - 8, wd, 8, C.c1, 0.9); rect(ctx, x0, ty + th, wd, 8, C.c1, 0.9);
+    P1.forEach(function (p) {
+      var fx = p.x, x = xq(fx); if (4 * Bl * LD * fx >= 0.99) { p.x += 0.002 * 0 + s.dt0 * 0.2; if (p.x > 1) { p.x = 0; p.y = rnd(); } return; }
+      var v = 0.12 * (1 + 8 * x); p.x += v * s.dt0 * 0.7; if (p.x > 1) { p.x = 0; p.y = rnd(); }
+      var show = x * 1.6 > ((p.y * 7.31) % 1); if (show) { var r = 2 + 4 * Math.sqrt(x); ctx.beginPath(); ctx.arc(x0 + p.x * wd, ty + 6 + p.y * (th - 12), r, 0, 2 * Math.PI); ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.8; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.stroke(); }
+    });
+    for (i = 1; i <= 8; i++) arrow(ctx, x0 + wd * i / 9, ty - 10, x0 + wd * i / 9, ty - 10 - (10 + 22 * clamp(log10(B1.q) - 2.5, 0.1, 3.5) / 3.5), C.c1, 2.5);
+    text(ctx, 'liquid in →', x0, ty + th + 28, C.c2, 'left', 12, 600); text(ctx, xe >= 1 ? 'dry-out ' + (100 / xe).toFixed(0) + '% of the way' : 'vapour out: x = ' + xe.toFixed(2), x1, ty + th + 28, xe >= 1 ? C.c1 : C.fg, 'right', 12, 700);
+    if (xe >= 1) line(ctx, x0 + wd / xe, ty - 6, x0 + wd / xe, ty + th + 6, C.c1, 3, [5, 4]);
+    text(ctx, 'Bl = ' + fmtSci(Bl) + '   L/D = ' + fmt(LD), 12, h - 10, C.fg, 'left', 13, 700);
+  }, function (s, dt) { s.dt0 = dt; });
+  s1.dt0 = 0;
+  function setA() { var a = rd('l1'); B1 = a; var xe = 4 * a.Bl * a.D; $('r1').innerHTML = '<div class="big">Bl = ' + fmtSci(a.Bl) + '</div><div>exit quality x = 4 Bl L/D = ' + (xe > 1 ? '<span class="c1">more than 1: the tube dries out</span>' : '<span class="c2">' + xe.toFixed(2) + '</span>') + '</div>'; }
+  on(['l1q', 'l1G', 'l1h', 'l1D'], setA, s1);
+  function setP(pfx, a) { ['q', 'G', 'h', 'D'].forEach(function (k, i) { $(pfx + k).value = a[i]; }); }
+  press('[data-p1]', function (b) { return function () { setP('l1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { q: 5e4, G: 316, h: 2e5 }, f2 = function (x) { return clamp((log10(x) - 2) / 7, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var gh = B2.G * B2.h, Bl = B2.q / gh;
+    return { ratio: Bl, title: 'Bl = ' + fmtSci(Bl), hi: 'strong heating, little flow', lo: 'a lot of flow to boil',
+      L: { name: 'heat supplied', txt: 'q″ = ' + fmtW(B2.q), col: 'c1', f: f2(B2.q) }, R: { name: 'heat to boil all', txt: 'G h_fg = ' + fmtSci(gh) + ' W/m²', col: 'c2', f: f2(gh) } };
+  });
+  function setB() { var a = rd('l2'); B2 = a; $('r2').innerHTML = '<div class="big">Bl = ' + fmtSci(a.Bl) + '</div><div>quality after 100 diameters: ' + Math.min(1, 400 * a.Bl).toFixed(2) + '</div><div>dry-out after about ' + fmt(0.25 / a.Bl) + ' diameters</div>'; }
+  on(['l2q', 'l2G', 'l2h', 'l2D'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setP('l2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Bl3 = 1e-3;
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * e / 3; }, Y = function (v) { return pb - (pb - pt) * v; };
+    ctx.globalAlpha = 0.12; ctx.fillStyle = C.c1; ctx.fillRect(px0, Y(1), px1 - px0, Y(0.8) - Y(1)); ctx.globalAlpha = 1; text(ctx, 'dry-out zone', px0 + 8, Y(0.9) + 4, C.c1, 'left', 12, 600);
+    [0, 0.5, 1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v.toFixed(1), px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [0, 1, 2, 3].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, e === 0 ? '1' : '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    [1e-4, 1e-3, 1e-2].forEach(function (b) { ctx.beginPath(); for (d = 0; d <= 3.001; d += 0.02) { var yy = Y(Math.min(1, 4 * b * Math.pow(10, d))); if (d === 0) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.stroke(); });
+    ctx.beginPath(); for (d = 0; d <= 3.001; d += 0.02) { var y2 = Y(Math.min(1, 4 * Bl3 * Math.pow(10, d))); if (d === 0) ctx.moveTo(X(d), y2); else ctx.lineTo(X(d), y2); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    var Ld = 0.2 / Bl3; if (Ld <= 1000) { line(ctx, X(log10(Ld)), pt, X(log10(Ld)), pb, C.c1, 2, [5, 4]); disc(ctx, X(log10(Ld)), Y(0.8), 5, C.c1); text(ctx, 'dry-out at L/D = ' + fmt(Ld), X(log10(Ld)) - 6, pt + 14, C.c1, 'right', 12, 600); }
+    text(ctx, 'vapour quality x', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'distance along the tube z/D', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() { Bl3 = logv('l3B'); $('o3B').innerHTML = fmtSci(Bl3); $('r3').innerHTML = '<div class="big">Bl = ' + fmtSci(Bl3) + '</div><div>quality grows by ' + fmtSci(4 * Bl3) + ' per diameter</div><div>' + (0.2 / Bl3 > 1000 ? 'no dry-out within 1000 diameters' : 'x = 0.8 after ' + fmt(0.2 / Bl3) + ' diameters') + '</div>'; }
+  on(['l3B'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('l3B', Math.pow(10, +b.getAttribute('data-p3'))); setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
