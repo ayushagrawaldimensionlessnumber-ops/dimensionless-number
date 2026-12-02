@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lewis Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Lewis Number Tutorial</h1>
+    <p class="lede">The Lewis number compares two kinds of diffusion in the same fluid. <span class="c1">Heat</span> spreads with the thermal diffusivity α. <span class="c2">A species</span> spreads with the mass diffusivity D. Le = α/D tells us which of them moves ahead, and by how much the thermal and concentration boundary layers differ. It matters wherever heat and mass transfer take place together, such as in drying, humidification and flames. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1l">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1l">Heat and a species spread at different speeds</h2>
+<p>At one point a small amount of heat and a small amount of a dissolved species are released together. Both spread out by diffusion, but not equally fast. The heat spreads over a distance of about <span class="c1">√(4αt)</span> and the species over <span class="c2">√(4Dt)</span>. The picture repeats the spreading from t = 0 up to the chosen time. If α is much larger than D, the heat cloud (red) races far ahead of the species cloud (blue).</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Two bell-shaped curves, red for heat and blue for a species, spreading from a point with different widths"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="-4.66,-4.6,1.2" type="button">Water vapour in air</button><button class="btn" data-p1="-4.66,-4.2,1.2" type="button">Hydrogen in air</button><button class="btn" data-p1="-6.85,-8.8,2.7" type="button">Salt in water</button><button class="btn" data-p1="-6.85,-9.2,2.7" type="button">Glucose in water</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l1a">Thermal diffusivity α <output id="o1a"></output></label><input id="l1a" type="range" min="-7" max="-3.5" step="0.01" value="-6.85"></div>
+      <div class="ctl"><label for="l1D">Mass diffusivity D <output id="o1D"></output></label><input id="l1D" type="range" min="-10" max="-3.5" step="0.01" value="-8.8"></div>
+      <div class="ctl"><label for="l1t">Time t <output id="o1t"></output></label><input id="l1t" type="range" min="0" max="3.5" step="0.01" value="2.7"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2l">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2l">The ratio is the Lewis number</h2>
+<p>The two competing effects are the speed of heat diffusion, <span class="c1">α = k/(ρc<sub>p</sub>)</span>, and the speed of mass diffusion, <span class="c2">D</span>. Their ratio is</p><span class="eq">Le = α / D = Sc / Pr</span><p>When Le is 1, heat and mass spread together. When Le is large, heat gets far ahead of the species, and when Le is small, the species gets ahead. The tilt follows log<sub>10</sub>(Le).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the thermal diffusivity with the mass diffusivity"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="-4.66,-4.6,1.2" type="button">Water vapour in air</button><button class="btn" data-p2="-4.66,-4.2,1.2" type="button">Hydrogen in air</button><button class="btn" data-p2="-6.85,-8.8,2.7" type="button">Salt in water</button><button class="btn" data-p2="-6.85,-9.2,2.7" type="button">Glucose in water</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l2a">Thermal diffusivity α <output id="o2a"></output></label><input id="l2a" type="range" min="-7" max="-3.5" step="0.01" value="-4.66"></div>
+      <div class="ctl"><label for="l2D">Mass diffusivity D <output id="o2D"></output></label><input id="l2D" type="range" min="-10" max="-3.5" step="0.01" value="-4.6"></div>
+      <div class="ctl"><label for="l2t">Time t <output id="o2t"></output></label><input id="l2t" type="range" min="0" max="3.5" step="0.01" value="1.2"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3l">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3l">Two boundary layers of different thickness</h2>
+<p>Next to a surface with both heat and mass transfer, the thermal and the concentration boundary layers have the thicknesses of δ<sub>T</sub> / δ<sub>c</sub> = Le<sup>1/3</sup>. The lines show the species profile (blue, thickness 1) and the temperature profile (red). A large Le makes the thermal layer much thicker, because heat diffuses much faster than the species. This is why Le is the number that links the heat-transfer coefficient to the mass-transfer coefficient: h/k<sub>m</sub> = ρc<sub>p</sub>Le<sup>2/3</sup>.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="Temperature and concentration boundary layer profiles near a wall with different thicknesses set by the Lewis number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-0.5" type="button">Le = 0.3</button><button class="btn" data-p3="0" type="button">Le = 1</button><button class="btn" data-p3="1" type="button">Le = 10</button><button class="btn" data-p3="2" type="button">Le = 100</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="l3L">Lewis number Le <output id="o3L"></output></label><input id="l3L" type="range" min="-1" max="2.2" step="0.01" value="1"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Le</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 1</td><td>The species gets ahead of the heat.</td><td>Hydrogen in air (≈ 0.4).</td></tr><tr><td>≈ 1</td><td>Heat and species travel together, and the heat–mass analogy is simple.</td><td>Water vapour in air (≈ 0.85), most gas mixtures.</td></tr><tr><td>≈ 10 – 1000</td><td>Heat is far ahead of the species. The thermal layer is thicker.</td><td>Salts or sugars in water (≈ 100 – 200).</td></tr><tr><td>> 1000</td><td>The species hardly moves compared with heat.</td><td>Large molecules, polymers, solids.</td></tr></tbody></table></div>
+    <p class="note">Le = α/D = Sc/Pr is used in combustion (flame speed and stability), drying, humidification and cooling towers, where heat and mass transfer take place together. When Le ≈ 1, the heat and mass-transfer analogy gives h/k<sub>m</sub> ≈ ρc<sub>p</sub> (the Lewis relation). The exponent 1/3 in the layer ratio comes from the laminar boundary-layer scaling, and for liquid metals or very small Pr it changes. Some books define Le as D/α, the inverse; always check the definition.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+
+  function fl(x) { return x < 1e-3 ? (x * 1e6).toFixed(0) + ' μm' : x < 1e-2 ? (x * 1e3).toFixed(1) + ' mm' : x < 1 ? (x * 100).toFixed(1) + ' cm' : x.toFixed(1) + ' m'; }
+  function rd(p) { var a = {}; ['a', 'D', 't'].forEach(function (c) { a[c] = logv(p + c); }); var o = p.charAt(1); $('o' + o + 'a').innerHTML = fmtSci(a.a) + ' m²/s'; $('o' + o + 'D').innerHTML = fmtSci(a.D) + ' m²/s'; $('o' + o + 't').innerHTML = fmtSci(a.t) + ' s'; a.Le = a.a / a.D; return a; }
+  var A1 = { a: 1.4e-7, D: 1.5e-9, t: 500, Le: 93 }, ph = 0;
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.75 : 0.42; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 16, px1 = w - 16, cx = (px0 + px1) / 2, base = h * 0.78, top = h * 0.14, i;
+    var f = ph, tt = Math.max(A1.t * f, 1e-9), wh = Math.sqrt(4 * A1.a * tt), wm = Math.sqrt(4 * A1.D * tt), WF = Math.sqrt(4 * Math.max(A1.a, A1.D) * A1.t) * 1.8;
+    var X = function (x) { return cx + (px1 - px0) / 2 * x / WF; };
+    line(ctx, px0, base, px1, base, C.fg, 1.5);
+    function bell(wd, col) { ctx.beginPath(); for (i = -100; i <= 100; i++) { var x = i / 100 * WF, v = Math.exp(-x * x / (wd * wd)); if (i === -100) ctx.moveTo(X(x), base - (base - top) * v); else ctx.lineTo(X(x), base - (base - top) * v); } ctx.lineTo(X(WF), base); ctx.lineTo(X(-WF), base); ctx.closePath(); ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); }
+    bell(wm, C.c2); bell(wh, C.c1);
+    line(ctx, X(-wh), base + 8, X(wh), base + 8, C.c1, 3); line(ctx, X(-wm), base + 15, X(wm), base + 15, C.c2, 3);
+    text(ctx, 'heat: ±' + fl(wh), px0, h - 6, C.c1, 'left', 12, 700); text(ctx, 'species: ±' + fl(wm), px1, h - 6, C.c2, 'right', 12, 700);
+    text(ctx, 't = ' + (tt < 100 ? tt.toFixed(1) + ' s' : (tt / 60).toFixed(1) + ' min') + '    Le = ' + fmt(A1.Le), 12, 18, C.fg, 'left', 13, 700);
+  }, function (s, dt) { ph += dt / 6; if (ph > 1.15) ph = 0; if (ph > 1) ph = 1; });
+  function setA() { var a = rd('l1'); A1 = a; ph = 0; $('r1').innerHTML = '<div class="big">Le = ' + fmt(a.Le) + '</div><div>heat reaches ±' + fl(Math.sqrt(4 * a.a * a.t)) + ', species ±' + fl(Math.sqrt(4 * a.D * a.t)) + '</div><div>' + (a.Le > 1.5 ? 'the heat is ahead' : a.Le < 0.67 ? 'the species is ahead' : 'they travel together') + '</div>'; }
+  on(['l1a', 'l1D', 'l1t'], setA, s1);
+  function setP(pfx, a) { ['a', 'D', 't'].forEach(function (k, i) { $(pfx + k).value = a[i]; }); }
+  press('[data-p1]', function (b) { return function () { setP('l1', b.getAttribute('data-p1').split(',')); setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { a: 2.2e-5, D: 2.5e-5 }, f2 = function (x) { return clamp((log10(x) + 10) / 7, 0.03, 1); };
+  var s2 = makeBalance('c2', function () {
+    var Le = B2.a / B2.D;
+    return { ratio: Le, title: 'Le = ' + fmt(Le), hi: 'heat diffuses faster', lo: 'the species diffuses faster',
+      L: { name: 'thermal diffusivity', txt: 'α = ' + fmtSci(B2.a) + ' m²/s', col: 'c1', f: f2(B2.a) }, R: { name: 'mass diffusivity', txt: 'D = ' + fmtSci(B2.D) + ' m²/s', col: 'c2', f: f2(B2.D) } };
+  });
+  function setB() { var a = rd('l2'); B2 = a; $('r2').innerHTML = '<div class="big">Le = ' + fmt(a.Le) + '</div><div>Le<sup>1/3</sup> = ' + fmt(Math.pow(a.Le, 1 / 3)) + ' (layer ratio)</div><div>Sc / Pr = Le</div>'; }
+  on(['l2a', 'l2D', 'l2t'], setB, s2);
+  press('[data-p2]', function (b) { return function () { setP('l2', b.getAttribute('data-p2').split(',')); setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Le3 = 10;
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.1 * h, pb = 0.8 * h, YM = 5, y;
+    var X = function (v) { return px0 + (px1 - px0) * (1 - v); }, Y = function (v) { return pb - (pb - pt) * v / YM; };
+    var dT = Math.pow(Le3, 1 / 3), dc = 1;
+    function prof(d, col) { ctx.beginPath(); for (y = 0; y <= YM + 0.001; y += 0.02) { var q = y / d, v = q >= 1 ? 0 : 1 - 1.5 * q + 0.5 * q * q * q; if (y === 0) ctx.moveTo(X(v), Y(y)); else ctx.lineTo(X(v), Y(y)); } ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); line(ctx, px0, Y(d), px1, Y(d), col, 1.5, [5, 4]); }
+    line(ctx, px0, pt, px0, pb, C.fg, 1.5);
+    [0, 1, 2, 3, 4, 5].forEach(function (v) { line(ctx, px0 - 3, Y(v), px0 + 3, Y(v), C.fg, 1); text(ctx, String(v), px0 - 16, Y(v) + 4, C.muted, 'right', 11); });
+    line(ctx, px0, pb, px1, pb, C.fg, 1.5);
+    prof(dc, C.c2); if (dT <= YM) prof(dT, C.c1);
+    text(ctx, 'δc = 1', px0 + 10, Y(dc) - 5, C.c2, 'left', 12, 700); text(ctx, 'δT = ' + dT.toFixed(2), px0 + 10, Y(Math.min(dT, YM)) - 5 + (Math.abs(dT - dc) < 0.25 ? 18 : 0), C.c1, 'left', 12, 700);
+    text(ctx, '1 at the wall  →  0 far away', px0, pb + 22, C.muted, 'left', 12); text(ctx, 'temperature / concentration vs y/δc', px0, pt - 8, C.muted, 'left', 12);
+  }, null);
+  function setC() { var v = +$('l3L').value; Le3 = Math.pow(10, v); $('o3L').innerHTML = fmt(Le3); $('r3').innerHTML = '<div class="big">δT/δc = ' + fmt(Math.pow(Le3, 1 / 3)) + '</div><div>Le = ' + fmt(Le3) + '</div><div>' + (Le3 > 1.5 ? 'thermal layer is thicker' : Le3 < 0.67 ? 'concentration layer is thicker' : 'equal layers') + '</div>'; }
+  on(['l3L'], setC, s3);
+  press('[data-p3]', function (b) { return function () { $('l3L').value = b.getAttribute('data-p3'); setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
