@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chilton-Colburn j-Factor Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Chilton-Colburn j-Factor Tutorial</h1>
+    <p class="lede">The Chilton–Colburn j-factor is used to predict mass transfer from friction data and to put different fluids on one curve. Two things are compared. <span class="c1">The mass Stanton number</span> measures how well the wall passes the substance to the flow. <span class="c2">The factor Sc<sup>2/3</sup></span> removes the effect of the type of fluid. The product, j<sub>D</sub>, is nearly the same for gases and liquids, and it is close to half the Fanning friction factor. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1c">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1c">One curve for every fluid</h2>
+<p>The mass Stanton number depends on the fluid. For the same Reynolds number, a gas, water and a viscous liquid give three very different curves, because they have different Schmidt numbers. Chilton and Colburn found that multiplying St<sub>m</sub> by <span class="c1">Sc<sup>2/3</sup></span> brings all three curves onto one. The resulting <span class="c2">j-factor, j<sub>D</sub> = St<sub>m</sub> Sc<sup>2/3</sup></span>, then depends on the flow only. Slide the exponent m from 0 to 2/3 and watch the three curves of St<sub>m</sub> Sc<sup>m</sup> come together. The curves are turbulent tube flow, Re from 10<sup>4</sup> to 10<sup>6</sup>.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="Three mass Stanton number curves for three fluids merging into one as the Schmidt exponent increases"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="0" type="button">Plain St_m (m = 0)</button><button class="btn" data-p1="0.333" type="button">m = 1/3</button><button class="btn" data-p1="0.667" type="button">j-factor (m = 2/3)</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="c1m">Exponent m <output id="o1m"></output></label><input id="c1m" type="range" min="0" max="0.667" step="0.01" value="0"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2c">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2c">Mass transfer and friction go together</h2>
+<p>In turbulent flow, the eddies that carry momentum to the wall also carry the substance to it. So the wall friction and the mass transfer should be linked, and they are: the Chilton–Colburn analogy says</p><span class="eq">j<sub>D</sub> = St<sub>m</sub> Sc<sup>2/3</sup> ≈ f / 8</span><p>where f is the Darcy friction factor. The balance compares the mass transfer j<sub>D</sub> (from the turbulent correlation) with the friction f/8 (from the Petukhov equation for a smooth tube). When they are about equal, the beam is level. A rougher or more complicated surface raises f more than it raises j<sub>D</sub>, and the analogy fails.</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the mass-transfer j-factor and friction factor over eight"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="4,-0.22" type="button">Gas, Re = 10⁴</button><button class="btn" data-p2="5,2.8" type="button">Water, Re = 10⁵</button><button class="btn" data-p2="5,-0.22" type="button">Gas, Re = 10⁵</button><button class="btn" data-p2="6,3.4" type="button">Viscous liquid, Re = 10⁶</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="c2R">Reynolds number Re <output id="o2R"></output></label><input id="c2R" type="range" min="3.7" max="6" step="0.01" value="4"></div>
+      <div class="ctl"><label for="c2P">Schmidt number Sc <output id="o2P"></output></label><input id="c2P" type="range" min="-0.2" max="3.4" step="0.01" value="2.8"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3c">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3c">From the j-factor to the mass-transfer coefficient</h2>
+<p>Designers of absorbers and dryers use j<sub>D</sub> in reverse. A single curve gives j<sub>D</sub> at the Reynolds number of the flow, and then the mass-transfer coefficient follows: <span class="c1">k<sub>c</sub> = j<sub>D</sub> U / Sc<sup>2/3</sup></span>. The dots on the plot are measurements for fluids of different Sc, all scattering around one line. Pick a fluid and a speed, and read k<sub>c</sub>. The tube has D = 25 mm, with ν = 1.5×10<sup>−5</sup> m²/s for gases and 10<sup>−6</sup> m²/s for liquids.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="A single curve of the j-factor against the Reynolds number with scattered dots for fluids of different Schmidt number, and a bar showing k_c"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="4.7,-0.22" type="button">Gas in a duct</button><button class="btn" data-p3="4.7,2.8" type="button">Salt in water</button><button class="btn" data-p3="4.3,3.4" type="button">Viscous liquid</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="c3R">Reynolds number Re <output id="o3R"></output></label><input id="c3R" type="range" min="4" max="6" step="0.01" value="4.7"></div>
+      <div class="ctl"><label for="c3P">Schmidt number Sc <output id="o3P"></output></label><input id="c3P" type="range" min="-0.2" max="3.4" step="0.01" value="2.8"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>j_D</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>≈ 0.001 – 0.01</td><td>Typical turbulent flow in tubes and ducts, Re = 10⁴ – 10⁶.</td><td>Absorber and stripper tubes, ducts.</td></tr><tr><td>j<sub>D</sub> ≈ f/8</td><td>Friction and mass transfer follow each other. The analogy holds for smooth surfaces without form drag.</td><td>Smooth tubes, flat plates, wetted-wall columns.</td></tr><tr><td>j<sub>D</sub> ≈ j<sub>H</sub></td><td>In the same flow, mass transfer and heat transfer have the same j-factor.</td><td>Drying, humidification, cooling towers.</td></tr><tr><td>0.6 &lt; Sc &lt; 2500</td><td>The range over which the Sc<sup>2/3</sup> factor works.</td><td>Gases and liquids; not very viscous liquids or polymers.</td></tr></tbody></table></div>
+    <p class="note">The Chilton–Colburn analogy uses the Darcy friction factor f (the Fanning factor would be f/4 and give j<sub>D</sub> = C<sub>f</sub>/2). The curves here use j<sub>D</sub> = 0.023 Re<sup>−0.2</sup>, a typical form for a smooth tube; other authors give Re<sup>−0.17</sup>, so the numbers on the pages differ slightly, and real data scatter by about 20%. Because j<sub>D</sub> is built to collapse the curves, the collapse here is exact; in real measurements it is good but not perfect.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+  /* mass-transfer helpers: concentration f in [0,1] -> pale..deep teal */
+  function ccol(f) {
+    f = clamp(f, 0, 1);
+    var a = [148, 163, 184], b = [11, 122, 117], u = f;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtD(d) { return fmtSci(d) + ' m²/s'; }
+  function fmtKc(k) { return fmtSci(k) + ' m/s'; }
+
+  function stDB(Re, Sc) { return 0.023 * Math.pow(Re, -0.2) * Math.pow(Sc, -2 / 3); }
+  function fPet(Re) { var a = 0.79 * Math.log(Re) - 1.64; return 1 / (a * a); }
+  function jDB(Re, Sc) { return stDB(Re, Sc) * Math.pow(Sc, 2 / 3); }
+  function plot(ctx, s, C, px0, px1, pt, pb, ey0, ey1) {
+    var X = function (e) { return px0 + (px1 - px0) * (e - 4) / 2; }, Y = function (e) { return pb - (pb - pt) * (e - ey0) / (ey1 - ey0); };
+    for (var e = Math.ceil(ey0); e <= ey1; e++) { line(ctx, px0, Y(e), px1, Y(e), C.line, 1); text(ctx, '10' + sup(e), px0 - 6, Y(e) + 4, C.muted, 'right', 11); }
+    [4, 5, 6].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C); return { X: X, Y: Y };
+  }
+  /* scene 1 */
+  var m1 = 0;
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.95 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.14 * w, px1 = w - 16, pt = 0.14 * h, pb = 0.8 * h, P = plot(ctx, s, C, px0, px1, pt, pb, -5, -2), d;
+    [[0.6, 'c1', 'gas, Sc 0.6'], [600, 'c2', 'water, Sc 600'], [3000, 'c3', 'viscous, Sc 3000']].forEach(function (f, i) {
+      ctx.beginPath(); for (d = 4; d <= 6.01; d += 0.05) { var yy = P.Y(log10(stDB(Math.pow(10, d), f[0]) * Math.pow(f[0], m1))); if (d === 4) ctx.moveTo(P.X(d), yy); else ctx.lineTo(P.X(d), yy); } ctx.strokeStyle = C[f[1]]; ctx.lineWidth = 3; ctx.stroke();
+      disc(ctx, px1 - 150, pt + 0.4 * (pb - pt) + i * 18, 5, C[f[1]]); text(ctx, f[2], px1 - 138, pt + 0.4 * (pb - pt) + 4 + i * 18, C.fg, 'left', 12);
+    });
+    text(ctx, 'St_m · Sc^m', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Reynolds number Re', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setA() {
+    m1 = +$('c1m').value; $('o1m').innerHTML = m1.toFixed(2);
+    var a = stDB(1e5, 0.6) * Math.pow(0.6, m1), b = stDB(1e5, 3000) * Math.pow(3000, m1), sp = Math.max(a, b) / Math.min(a, b);
+    $('r1').innerHTML = '<div class="big">spread = ' + sp.toFixed(2) + '×</div><div>between a gas (Sc 0.6) and a viscous liquid (Sc 3000) at Re = 10⁵</div><div>' + (m1 > 0.6 ? '<span class="c2">the curves lie almost on one line: this is j_D</span>' : m1 < 0.05 ? 'plain St: the fluids differ by a large factor' : 'the curves are coming together') + '</div>';
+  }
+  on(['c1m'], setA, s1);
+  press('[data-p1]', function (b) { return function () { $('c1m').value = b.getAttribute('data-p1'); setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var Re2 = 1e5, Sc2 = 600, f2 = function (x) { return clamp((log10(x) + 4) / 3, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var j = jDB(Re2, Sc2), fr = fPet(Re2) / 8;
+    return { ratio: j / fr, title: 'j_D / (f/8) = ' + (j / fr).toFixed(2), hi: 'more mass transfer than friction', lo: 'more friction than mass transfer',
+      L: { name: 'mass: j_D', txt: fmtSci(j), col: 'c1', f: f2(j) }, R: { name: 'friction: f/8', txt: fmtSci(fr), col: 'c2', f: f2(fr) } };
+  });
+  function setB() {
+    Re2 = logv('c2R'); Sc2 = logv('c2P'); $('o2R').innerHTML = fmt(Re2); $('o2P').innerHTML = fmt(Sc2);
+    var j = jDB(Re2, Sc2), fr = fPet(Re2); $('r2').innerHTML = '<div>f = ' + fr.toFixed(4) + ', f/8 = ' + fmtSci(fr / 8) + '</div><div>j_D = St<sub>m</sub> Sc<sup>2/3</sup> = ' + fmtSci(j) + '</div><div class="big">ratio = ' + (j / (fr / 8)).toFixed(2) + '</div>';
+  }
+  on(['c2R', 'c2P'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('c2R').value = a[0]; $('c2P').value = a[1]; setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var Re3 = 5e4, Sc3 = 600, pts = [];
+  [0.6, 3, 600, 1000, 3000].forEach(function (pr) { for (var e = 4.1; e < 6; e += 0.3) pts.push([e, pr, 1 + 0.12 * Math.sin(e * 7 + pr)]); });
+  var s3 = scene('c3', function (w) { return w < 520 ? 1.0 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, wide = w >= 520, px0 = 0.12 * w, px1 = wide ? 0.66 * w : w - 16, pt = 0.14 * h, pb = wide ? 0.8 * h : 0.55 * h, P = plot(ctx, s, C, px0, px1, pt, pb, -3, -2), d;
+    ctx.beginPath(); for (d = 4; d <= 6.01; d += 0.05) { var yy = P.Y(log10(0.023 * Math.pow(Math.pow(10, d), -0.2))); if (d === 4) ctx.moveTo(P.X(d), yy); else ctx.lineTo(P.X(d), yy); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    pts.forEach(function (p) { disc(ctx, P.X(p[0]), P.Y(log10(0.023 * Math.pow(Math.pow(10, p[0]), -0.2) * p[2])), 3.5, C.muted, 0.7); });
+    var xe = log10(Re3), j = jDB(Re3, Sc3), ye = P.Y(log10(0.023 * Math.pow(Re3, -0.2))); line(ctx, P.X(xe), ye, P.X(xe), pb, C.muted, 1, [3, 3]); disc(ctx, P.X(xe), ye, 6, C.fg);
+    text(ctx, 'j_D = St_m Sc^(2/3)', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Reynolds number Re', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+    var nu = Sc3 < 10 ? 1.5e-5 : 1e-6, U = Re3 * nu / 0.025, kc = 0.023 * Math.pow(Re3, -0.2) * U / Math.pow(Sc3, 2 / 3), fk = clamp((log10(kc) + 7) / 6, 0, 1);
+    var bx = wide ? 0.76 * w : 0.14 * w, bw = wide ? 0.14 * w : 0.7 * w, by0 = wide ? pt : 0.72 * h, bh = wide ? pb - pt : 0.1 * h;
+    if (wide) { rect(ctx, bx, by0, bw, bh, C.line, 0.4); var hh = bh * fk; rect(ctx, bx, by0 + bh - hh, bw, hh, C.c1, 0.85); text(ctx, 'k_c = ' + fmtKc(kc), bx + bw / 2, by0 + bh + 22, C.c1, 'center', 13, 600); }
+    else { rect(ctx, bx, by0, bw, bh, C.line, 0.4); rect(ctx, bx, by0, bw * fk, bh, C.c1, 0.85); text(ctx, 'k_c = ' + fmtKc(kc) + '  (log scale)', bx, by0 + bh + 22, C.c1, 'left', 13, 600); }
+  }, null);
+  function setC() {
+    Re3 = logv('c3R'); Sc3 = logv('c3P'); $('o3R').innerHTML = fmt(Re3); $('o3P').innerHTML = fmt(Sc3);
+    var j = 0.023 * Math.pow(Re3, -0.2), St = j / Math.pow(Sc3, 2 / 3); $('r3').innerHTML = '<div class="big">j_D = ' + fmtSci(j) + '</div><div>St<sub>m</sub> = j_D / Sc<sup>2/3</sup> = ' + fmtSci(St) + '</div><div>the same curve serves every fluid with 0.6 &lt; Sc &lt; 2500</div>';
+  }
+  on(['c3R', 'c3P'], setC, s3);
+  press('[data-p3]', function (b) { return function () { var a = b.getAttribute('data-p3').split(','); $('c3R').value = a[0]; $('c3P').value = a[1]; setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
