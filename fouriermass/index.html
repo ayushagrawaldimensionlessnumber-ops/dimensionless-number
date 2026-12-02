@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mass Fourier Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Mass Fourier Number Tutorial</h1>
+    <p class="lede">The mass Fourier number applies wherever a solid takes up or loses a substance with time, such as soaking, drying or leaching. Two things compete. <span class="c1">The time we wait</span> is how long the process has been going on. <span class="c2">The time diffusion needs</span>, L²/D<sub>s</sub>, is how long it takes the substance to cross the solid. Fo<sub>m</sub> is the ratio, and it tells us how far the substance has got, from a thin skin to the whole slab. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1f">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1f">How far has the substance got?</h2>
+<p>A slab, initially free of a substance, suddenly has both surfaces exposed to a fluid that holds it at a high concentration. The substance diffuses inwards, but it takes time to get to the middle. The picture sweeps the dimensionless time Fo<sub>m</sub> from 0 to 1.5 and repeats, with the real time shown beside it. At first only a thin layer near each surface has taken it up, about 2√(D<sub>s</sub>t) thick. When Fo<sub>m</sub> reaches a few tenths, the layers meet in the middle. After Fo<sub>m</sub> ≈ 1 the slab is nearly full. The material sets D<sub>s</sub>, and the half thickness L sets how long it takes.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A slab taking up a substance from both surfaces, the substance spreading inwards as the mass Fourier number grows"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="-9,-2.3" type="button">Salt in gel, 5 mm</button><button class="btn" data-p1="-10,-2" type="button">Water in wood, 1 cm</button><button class="btn" data-p1="-11,-4" type="button">Gas in polymer film, 0.1 mm</button><button class="btn" data-p1="-8.8,-1.7" type="button">Solute in still water, 2 cm</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="f1D">Diffusion coefficient D_s <output id="o1D"></output></label><input id="f1D" type="range" min="-13" max="-4" step="0.01" value="-9"></div>
+      <div class="ctl"><label for="f1L">Half thickness L <output id="o1L"></output></label><input id="f1L" type="range" min="-4" max="-0.3" step="0.01" value="-2.3"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2f">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2f">The ratio is the mass Fourier number</h2>
+<p>The substance needs a diffusion time of about <span class="c2">L²/D<sub>s</sub></span> to cross a half thickness L. Our observation time is t. Their ratio gives the mass Fourier number</p><span class="eq">Fo<sub>m</sub> = D<sub>s</sub>t / L² = t / (L²/D<sub>s</sub>)</span><p>Fo<sub>m</sub> ≪ 1 means that the substance has barely started to move in. Fo<sub>m</sub> ≫ 1 means that it has had time to spread through, and the slab is nearly in equilibrium with the fluid. The tilt follows log<sub>10</sub>(Fo<sub>m</sub>).</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the time we wait with the time diffusion needs to cross the slab"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="-9,-2.3,4.4" type="button">Salt in gel, 5 mm, 7 h</button><button class="btn" data-p2="-10,-2,6" type="button">Water in wood, 12 days</button><button class="btn" data-p2="-11,-4,3" type="button">Gas in polymer film, 17 min</button><button class="btn" data-p2="-8.8,-1.7,5.4" type="button">Solute in water, 3 days</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="f2D">Diffusion coefficient D_s <output id="o2D"></output></label><input id="f2D" type="range" min="-13" max="-4" step="0.01" value="-9"></div>
+      <div class="ctl"><label for="f2L">Half thickness L <output id="o2L"></output></label><input id="f2L" type="range" min="-4" max="-0.3" step="0.01" value="-2.3"></div>
+      <div class="ctl"><label for="f2t">Time t <output id="o2t"></output></label><input id="f2t" type="range" min="-1" max="8" step="0.01" value="4.4"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3f">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3f">When does the middle respond?</h2>
+<p>The centre of the slab does not react at all until the substance arrives. The curve shows the concentration at the centre as Fo<sub>m</sub> grows. It stays at the start value until Fo<sub>m</sub> ≈ 0.1, rises quickly, and reaches 95% of the change at about Fo<sub>m</sub> ≈ 1.3. The other curve shows the penetration depth from a single surface, 2√(D<sub>s</sub>t), as a fraction of L, which reaches 1 at Fo<sub>m</sub> = 0.25: that is when the two fronts meet.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="Plots of the centre concentration and the penetration depth against the mass Fourier number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-1.5" type="button">Fo_m = 0.03</button><button class="btn" data-p3="-0.6" type="button">Fo_m = 0.25</button><button class="btn" data-p3="0" type="button">Fo_m = 1</button><button class="btn" data-p3="0.7" type="button">Fo_m = 5</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="f3F">Fourier number Fo_m <output id="o3F"></output></label><input id="f3F" type="range" min="-2" max="1" step="0.01" value="-0.6"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>Fo_m</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 0.05</td><td>The substance is only in a thin layer at each surface. The centre has not noticed anything.</td><td>The first minutes of soaking a thick gel or wood.</td></tr><tr><td>0.05 – 0.25</td><td>The fronts approach the centre. The semi-infinite model still works.</td><td>Short exposure, permeation into thick walls.</td></tr><tr><td>0.25 – 1</td><td>The fronts have met. The centre fills quickly.</td><td>A food piece being brined, a pellet taking up a gas.</td></tr><tr><td>> 1</td><td>The slab is almost uniform. Equilibrium is nearly reached.</td><td>A thin film or small pellet after a while.</td></tr></tbody></table></div>
+    <p class="note">The slab has half thickness L, surfaces held at the fluid concentration (Bi<sub>m</sub> → ∞) and an initially uniform concentration. The profile is the series solution of Fick's second law. Fo<sub>m</sub> is the dimensionless time of transient diffusion and appears in every transient chart for the slab, cylinder and sphere, with L the half thickness, the radius and the radius, respectively. Because t = Fo<sub>m</sub> L²/D<sub>s</sub>, doubling the thickness makes the process four times slower. Diffusion in liquids and solids is slow, so times are long: hours to weeks for centimetre sizes.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+  /* mass-transfer helpers: concentration f in [0,1] -> pale..deep teal */
+  function ccol(f) {
+    f = clamp(f, 0, 1);
+    var a = [148, 163, 184], b = [11, 122, 117], u = f;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtD(d) { return fmtSci(d) + ' m²/s'; }
+  function fmtKc(k) { return fmtSci(k) + ' m/s'; }
+
+  function fmtLong(t) { return t < 1e-3 ? (t * 1e6).toFixed(0) + ' µs' : t < 1 ? (t * 1e3).toFixed(0) + ' ms' : t < 120 ? t.toFixed(0) + ' s' : t < 7200 ? (t / 60).toFixed(0) + ' min' : t < 172800 ? (t / 3600).toFixed(1) + ' h' : t < 6.3e7 ? (t / 86400).toFixed(1) + ' days' : (t / 3.156e7).toFixed(1) + ' years'; }
+
+  function Tslab(x, Fo) {
+    var s = 0, n; for (n = 0; n < 40; n++) { var k = 2 * n + 1, e = Math.exp(-k * k * Math.PI * Math.PI * Fo / 4); if (e < 1e-12) break; s += (n % 2 ? -1 : 1) / k * Math.cos(k * Math.PI * x / 2) * e; }
+    return 1 - 4 / Math.PI * s;
+  }
+  function Tc(Fo) { return Fo < 1e-4 ? 0 : Tslab(0, Fo); }
+  /* scene 1 */
+  var B1 = { D: 1e-9, L: 0.005 };
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, cyc = 10, tt = (s.t % cyc) / cyc, u = clamp(tt / 0.9, 0, 1), Fo = 1.5 * u * u, sx0 = w * 0.1, sx1 = w * 0.9, y0 = h * 0.08, ht = h * 0.3, cx = (sx0 + sx1) / 2, hw = (sx1 - sx0) / 2, i, n = 70;
+    for (i = 0; i < n; i++) { var x = -1 + 2 * (i + 0.5) / n; rect(ctx, sx0 + (sx1 - sx0) * i / n, y0, (sx1 - sx0) / n + 1, ht, ccol(0.04 + 0.92 * Tslab(x, Fo)), 1); }
+    ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.strokeRect(sx0, y0, sx1 - sx0, ht); rect(ctx, sx0 - 8, y0, 8, ht, C.c1, 0.9); rect(ctx, sx1, y0, 8, ht, C.c1, 0.9);
+    text(ctx, 'surface', sx0, y0 + ht + 16, C.c1, 'center', 12, 600); text(ctx, 'surface', sx1, y0 + ht + 16, C.c1, 'center', 12, 600); text(ctx, 'centre', cx, y0 + ht + 16, C.muted, 'center', 12);
+    var px0 = sx0, px1 = sx1, pt = h * 0.58, pb = h * 0.86, X = function (xx) { return px0 + (px1 - px0) * (xx + 1) / 2; }, Y = function (v) { return pb - (pb - pt) * v; };
+    line(ctx, px0, pb, px1, pb, C.fg, 1.5); line(ctx, px0, pt, px0, pb, C.fg, 1.5); text(ctx, '1', px0 - 6, pt + 4, C.muted, 'right', 11); text(ctx, '0', px0 - 6, pb + 4, C.muted, 'right', 11);
+    ctx.beginPath(); for (i = 0; i <= 100; i++) { var xx = -1 + 2 * i / 100, yy = Y(Tslab(xx, Fo)); if (i) ctx.lineTo(X(xx), yy); else ctx.moveTo(X(xx), yy); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    var pen = Math.min(1, 2 * Math.sqrt(Fo)); line(ctx, X(-1), Y(0.04), X(-1 + pen), Y(0.04), C.c2, 4); text(ctx, 'penetration 2√(D_s t)', X(-1), pb + 18, C.c2, 'left', 12, 600);
+    text(ctx, 'concentration across the slab', px0, pt - 10, C.muted, 'left', 12); text(ctx, 'Fo_m = ' + Fo.toFixed(2) + '   t = ' + fmtLong(Fo * B1.L * B1.L / B1.D), w - 8, 18, C.fg, 'right', 13, 700);
+  }, null);
+  function setA() { B1.D = logv('f1D'); B1.L = logv('f1L'); $('o1D').innerHTML = fmtSci(B1.D) + ' m²/s'; $('o1L').innerHTML = fmtLen(B1.L); $('r1').innerHTML = '<div class="big">L²/D_s = ' + fmtLong(B1.L * B1.L / B1.D) + '</div><div>the time for the substance to cross the slab (Fo_m = 1)</div><div>the centre is 95% filled after ' + fmtLong(1.3 * B1.L * B1.L / B1.D) + '</div>'; }
+  on(['f1D', 'f1L'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); $('f1D').value = a[0]; $('f1L').value = a[1]; setA(); s1.dirty = true; }; });
+  /* scene 2 */
+  var B2 = { D: 1e-9, L: 0.03, t: 100 }, f2 = function (x) { return clamp((log10(x) + 2) / 12, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var td = B2.L * B2.L / B2.D, Fo = B2.t / td;
+    return { ratio: Fo, title: 'Fo_m = ' + fmt(Fo), hi: 'plenty of time: it has spread', lo: 'too early: it has barely entered',
+      L: { name: 'waiting time', txt: 't = ' + fmtLong(B2.t), col: 'c1', f: f2(B2.t) }, R: { name: 'diffusion time', txt: 'L²/D_s = ' + fmtLong(td), col: 'c2', f: f2(td) } };
+  });
+  function setB() { B2.D = logv('f2D'); B2.L = logv('f2L'); B2.t = logv('f2t'); $('o2D').innerHTML = fmtSci(B2.D) + ' m²/s'; $('o2L').innerHTML = fmtLen(B2.L); $('o2t').innerHTML = fmtLong(B2.t); var Fo = B2.D * B2.t / (B2.L * B2.L); $('r2').innerHTML = '<div class="big">Fo = ' + fmt(Fo) + '</div><div>centre concentration: ' + (100 * Tc(Fo)).toFixed(0) + '% of the change</div>'; }
+  on(['f2D', 'f2L', 'f2t'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('f2D').value = a[0]; $('f2L').value = a[1]; $('f2t').value = a[2]; setB(); s2.dirty = true; }; });
+  /* scene 3 */
+  var F3 = 0.25;
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var ctx = s.ctx, w = s.w, h = s.h, px0 = 0.1 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h, d;
+    var X = function (e) { return px0 + (px1 - px0) * (e + 2) / 3; }, Y = function (v) { return pb - (pb - pt) * v; };
+    [0, 0.5, 1].forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, v.toFixed(1), px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    [-2, -1, 0, 1].forEach(function (e) { line(ctx, X(e), pb, X(e), pb + 5, C.fg, 1); text(ctx, '10' + sup(e), X(e), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    ctx.beginPath(); for (d = -2; d <= 1.001; d += 0.03) { var yy = Y(Math.min(1, 2 * Math.sqrt(Math.pow(10, d)))); if (d === -2) ctx.moveTo(X(d), yy); else ctx.lineTo(X(d), yy); } ctx.strokeStyle = C.c2; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); for (d = -2; d <= 1.001; d += 0.03) { var y2 = Y(Tc(Math.pow(10, d))); if (d === -2) ctx.moveTo(X(d), y2); else ctx.lineTo(X(d), y2); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    var xe = log10(F3); line(ctx, X(xe), pt, X(xe), pb, C.muted, 1, [3, 3]); disc(ctx, X(xe), Y(Tc(F3)), 6, C.c1); disc(ctx, X(xe), Y(Math.min(1, 2 * Math.sqrt(F3))), 6, C.c2);
+    text(ctx, '— centre concentration', px0 + 10, pt + 14, C.c1, 'left', 12, 600); text(ctx, '- - penetration depth / L', px0 + 10, pt + 32, C.c2, 'left', 12, 600); text(ctx, 'Fourier number Fo_m', (px0 + px1) / 2, pb + 36, C.muted, 'center', 12);
+  }, null);
+  function setC() { F3 = logv('f3F'); $('o3F').innerHTML = fmt(F3); var pen = Math.min(1, 2 * Math.sqrt(F3)); $('r3').innerHTML = '<div class="big">centre: ' + (100 * Tc(F3)).toFixed(0) + '%</div><div>penetration depth: ' + (100 * pen).toFixed(0) + '% of L</div><div>' + (F3 < 0.1 ? '<span class="c2">the centre has not reacted yet</span>' : F3 < 1 ? 'the centre is responding' : '<span class="c1">nearly steady</span>') + '</div>'; }
+  on(['f3F'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('f3F', Math.pow(10, +b.getAttribute('data-p3'))); setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
