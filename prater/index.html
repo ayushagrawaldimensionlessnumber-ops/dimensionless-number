@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prater Number Tutorial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: four lesson blocks (canvas, sliders, readout) then a summary table.
+   Palette: cool blue-grey ground; violet = pressure force, orange = inertia, blue = water, in every scene. */
+:root {
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --stage: #edf2f7;
+  --fg: #13202c;
+  --muted: #546577;
+  --line: #cdd7e1;
+  --water: #1b6bb5;
+  --plate: #7d8da0;
+  --fluid: #d3e4f4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+    --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151c; --panel: #14202a; --stage: #0f1922; --fg: #e5ecf3; --muted: #9aabbc;
+  --line: #29384a; --water: #63b0ee; --plate: #5c6e81; --fluid: #17304a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 42px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(21px, 3.2vw, 26px); font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--muted); font-size: 17px; margin-top: 10px; }
+.eq {
+  font-family: var(--font-mono); font-size: 15px; background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px;
+  display: inline-block; max-width: 100%; overflow-x: auto;
+}
+.lesson {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.lesson header { display: flex; flex-direction: column; gap: 8px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 8px; overflow: hidden; }
+.stage canvas { display: block; width: 100%; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; align-items: end; }
+.ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ctl label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 13px; color: var(--fg); }
+input[type="range"] { width: 100%; accent-color: var(--c1); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--c1); }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.readout {
+  font-family: var(--font-mono); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 24px;
+  padding: 10px 12px; background: var(--stage); border-radius: 6px; line-height: 1.7;
+}
+.readout div { min-width: 0; }
+.readout sup { font-size: 0.7em; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 480px) { .lesson { padding: 14px; } }
+
+:root{--c1:#c2410c;--c2:#1d4ed8;--c3:#0b7a75;--oil:#d9a21b;--honey:#a8641a;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}}
+:root[data-theme="dark"]{--c1:#f59467;--c2:#7aa2f7;--c3:#4cc9c0;--oil:#e0b04a;--honey:#d08a3a;color-scheme:dark}
+.c1{color:var(--c1);font-weight:600}.c2{color:var(--c2);font-weight:600}.c3{color:var(--c3);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Dimensionless numbers for chemical engineers</p>
+    <h1>Prater Number Tutorial</h1>
+    <p class="lede">A reacting catalyst pellet is a tiny heater. The Prater number compares the <span class="c1">heat the reaction can release</span> inside the pellet with the <span class="c2">ability of the pellet to conduct it away</span>. It gives the largest temperature rise that can occur in the pellet, before any kinetics are known. Every animation below can be changed with the sliders.</p>
+  </header>
+
+  <section class="lesson" aria-labelledby="h1g">
+    <header>
+      <p class="kicker">Step 1 of 3</p>
+      <h2 id="h1g">How hot does the pellet get?</h2>
+<p>An exothermic reaction releases heat <span class="c1">inside</span> the catalyst pellet, and the heat can only leave by <span class="c2">conduction</span> through the solid to the surface. The centre of the pellet, where the heat has the longest way out, is the hottest. The animation shows the pellet warming up (and repeats). The colour goes from pale (surface temperature) to red (hot). The Prater number β tells how large the temperature rise can become, relative to the surface temperature T<sub>s</sub>.</p>
+    </header>
+    <div class="stage"><canvas id="c1" role="img" aria-label="A catalyst slab warming up inside by an amount set by the Prater number"></canvas></div>
+    <div class="row"><button class="btn" id="c1Play" type="button">Pause</button><button class="btn" data-p1="1,1,0" type="button">Mild: β ≈ 0.0002</button><button class="btn" data-p1="2,1.4,-0.7" type="button">Typical exothermic, β ≈ 0.025</button><button class="btn" data-p1="2.5,1.7,-0.7" type="button">Strongly exothermic, β ≈ 0.16</button><button class="btn" data-p1="2,1.4,0.5" type="button">Good conductor, β ≈ 0.004</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="g1H">Heat of reaction −ΔH (kJ/mol) <output id="o1H"></output></label><input id="g1H" type="range" min="0.5" max="2.7" step="0.01" value="2"></div>
+      <div class="ctl"><label for="g1C">Surface concentration C_s <output id="o1C"></output></label><input id="g1C" type="range" min="-0.5" max="2" step="0.01" value="1.4"></div>
+      <div class="ctl"><label for="g1K">Thermal conductivity λ_e <output id="o1K"></output></label><input id="g1K" type="range" min="-1.3" max="1" step="0.01" value="-0.7"></div>
+    </div>
+    <div class="readout" id="r1"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h2g">
+    <header>
+      <p class="kicker">Step 2 of 3</p>
+      <h2 id="h2g">The ratio is the Prater number</h2>
+<p>The most heat that the reaction can release per unit volume, when all the reactant that diffuses in is used, is proportional to <span class="c1">(−ΔH) D<sub>e</sub> C<sub>s</sub></span>. The heat conducted away is proportional to <span class="c2">λ<sub>e</sub> T<sub>s</sub></span>. Their ratio is</p><span class="eq">β = (−ΔH) D<sub>e</sub> C<sub>s</sub> / (λ<sub>e</sub> T<sub>s</sub>)</span><p>The effective diffusivity is taken as D<sub>e</sub> = 10⁻⁶ m²/s and the surface temperature as T<sub>s</sub> = 500 K here.</p>
+    </header>
+    <div class="stage"><canvas id="c2" role="img" aria-label="Balance comparing the heat released by the reaction with the heat conduction capacity of the pellet"></canvas></div>
+    <div class="row"><button class="btn" id="c2Play" type="button">Pause</button><button class="btn" data-p2="1,1,0" type="button">Mild: β ≈ 0.0002</button><button class="btn" data-p2="2,1.4,-0.7" type="button">Typical exothermic, β ≈ 0.025</button><button class="btn" data-p2="2.5,1.7,-0.7" type="button">Strongly exothermic, β ≈ 0.16</button><button class="btn" data-p2="2,1.4,0.5" type="button">Good conductor, β ≈ 0.004</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="g2H">Heat of reaction −ΔH (kJ/mol) <output id="o2H"></output></label><input id="g2H" type="range" min="0.5" max="2.7" step="0.01" value="2"></div>
+      <div class="ctl"><label for="g2C">Surface concentration C_s <output id="o2C"></output></label><input id="g2C" type="range" min="-0.5" max="2" step="0.01" value="1.4"></div>
+      <div class="ctl"><label for="g2K">Thermal conductivity λ_e <output id="o2K"></output></label><input id="g2K" type="range" min="-1.3" max="1" step="0.01" value="-0.7"></div>
+    </div>
+    <div class="readout" id="r2"></div>
+
+  </section>
+  <section class="lesson" aria-labelledby="h3g">
+    <header>
+      <p class="kicker">Step 3 of 3</p>
+      <h2 id="h3g">How large can the temperature rise be?</h2>
+<p>The largest temperature difference between the centre and the surface of the pellet is <span class="c1">ΔT<sub>max</sub> = β T<sub>s</sub></span>, whatever the reaction rate or the pellet size. It is the highest rise that the pellet can ever have. The lines show it for three surface temperatures. Move the slider to find β.</p>
+    </header>
+    <div class="stage"><canvas id="c3" role="img" aria-label="Plot of the maximum temperature rise inside a pellet against the Prater number"></canvas></div>
+    <div class="row"><button class="btn" id="c3Play" type="button">Pause</button><button class="btn" data-p3="-2.5" type="button">β = 0.003</button><button class="btn" data-p3="-1.3" type="button">β = 0.05</button><button class="btn" data-p3="-0.5" type="button">β = 0.3</button><button class="btn" data-p3="0" type="button">β = 1</button></div>
+    <div class="controls">
+      <div class="ctl"><label for="g3B">Prater number β <output id="o3B"></output></label><input id="g3B" type="range" min="-3" max="0" step="0.01" value="-1.3"></div>
+    </div>
+    <div class="readout" id="r3"></div>
+
+  </section>
+
+  <section class="lesson" aria-labelledby="hrules">
+    <h2 id="hrules">Rules of thumb</h2>
+    <div class="table-wrap"><table><thead><tr><th>β</th><th>What it means</th><th>Examples</th></tr></thead><tbody><tr><td>< 0.01</td><td>The pellet is nearly isothermal (ΔT below about 5 K at 500 K). The Thiele-modulus approach is correct.</td><td>Liquid-phase reactions, mildly exothermic gas reactions.</td></tr><tr><td>0.01 – 0.1</td><td>A temperature rise of 5 – 50 K at the centre. The effectiveness factor can be above 1 for an exothermic reaction.</td><td>Hydrogenation, oxidation of hydrocarbons in gas pellets.</td></tr><tr><td>> 0.1</td><td>A rise of more than 50 K. Multiple steady states and hot spots are possible when the Arrhenius number is also high.</td><td>Highly exothermic gas-phase oxidations.</td></tr></tbody></table></div>
+    <p class="note">The result T − T<sub>s</sub> = β T<sub>s</sub> (1 − C/C<sub>s</sub>) is for a single reaction in a pellet with constant D<sub>e</sub> and λ<sub>e</sub>, and it is exact for any rate law. The Prater number is positive for an exothermic reaction and negative for an endothermic one, which makes the centre cooler. Here the values D<sub>e</sub> = 10⁻⁶ m²/s and T<sub>s</sub> = 500 K are used for convenience. The Biot number for heat (external film) is assumed large, so that the surface of the pellet is at the fluid temperature.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+  function sup(n) { return String(n).split('').map(function (c) { return SUP[c] || c; }).join(''); }
+  function n2(x) { return x >= 100 ? x.toFixed(0) : x.toPrecision(2); }
+  function fmtSci(x) {
+    if (!isFinite(x) || x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e4 || a < 1e-2) {
+      var e = Math.floor(Math.log10(a)), m = x / Math.pow(10, e);
+      if (+m.toFixed(1) >= 10) { m /= 10; e++; }
+      return m.toFixed(1) + '×10' + sup(e);
+    }
+    return n2(x);
+  }
+  function fmtLen(m) {
+    if (m >= 1) return n2(m) + ' m';
+    if (m >= 1e-2) return n2(m * 100) + ' cm';
+    if (m >= 1e-3) return n2(m * 1e3) + ' mm';
+    if (m >= 1e-6) return n2(m * 1e6) + ' µm';
+    return n2(m * 1e9) + ' nm';
+  }
+  function fmtVisc(mu) { return mu < 1 ? n2(mu * 1e3) + ' mPa·s' : n2(mu) + ' Pa·s'; }
+  function fmtU(u) { return u < 1e-3 ? n2(u * 1e6) + ' µm/s' : u < 1 ? n2(u * 1e3) + ' mm/s' : n2(u) + ' m/s'; }
+  function fmtTime(t) { return t < 1e-3 ? n2(t * 1e6) + ' µs' : t < 1 ? n2(t * 1e3) + ' ms' : n2(t) + ' s'; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var scenes = [];
+  function scene(id, aspect, draw, step) {
+    var canvas = $(id), ctx = canvas.getContext('2d');
+    var s = { canvas: canvas, ctx: ctx, w: 0, h: 0, t: 0, playing: !reduce, vis: true, dirty: true, draw: draw, step: step };
+    var btn = $(id + 'Play');
+    btn.textContent = s.playing ? 'Pause' : 'Play';
+    btn.addEventListener('click', function () { s.playing = !s.playing; btn.textContent = s.playing ? 'Pause' : 'Play'; s.dirty = true; });
+    function size() {
+      var dpr = window.devicePixelRatio || 1;
+      var w = canvas.parentElement.clientWidth || 600;
+      var asp = typeof aspect === 'function' ? aspect(w) : aspect;
+      var h = Math.max(220, Math.round(w * asp));
+      s.w = w; s.h = h;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.dirty = true;
+    }
+    if (window.ResizeObserver) new ResizeObserver(size).observe(canvas.parentElement);
+    window.addEventListener('resize', size);
+    size();
+    if (window.IntersectionObserver) new IntersectionObserver(function (e) { s.vis = e[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+    scenes.push(s);
+    return s;
+  }
+  function on(ids, fn, s) {
+    ids.forEach(function (i) { $(i).addEventListener('input', function () { fn(); if (s) s.dirty = true; }); });
+    fn();
+  }
+  function arrow(ctx, x1, y1, x2, y2, col, lw) {
+    lw = lw || 3;
+    var a = Math.atan2(y2 - y1, x2 - x1), hs = 8 + lw;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - 3 * Math.cos(a), y2 - 3 * Math.sin(a)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - hs * Math.cos(a - 0.45), y2 - hs * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - hs * Math.cos(a + 0.45), y2 - hs * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function text(ctx, str, x, y, col, align, size, weight) {
+    ctx.fillStyle = col; ctx.textAlign = align || 'left';
+    ctx.font = (weight ? weight + ' ' : '') + (size || 13) + 'px Inter, system-ui, sans-serif';
+    ctx.fillText(str, x, y);
+  }
+  function line(ctx, x1, y1, x2, y2, col, lw, dash) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function dotsInit(n) { var d = []; for (var j = 0; j < n; j++) d.push({ x: Math.random(), e: 0.08 + 0.84 * Math.random() }); return d; }
+  function press(sel, fn) { each(sel, function (b) { b.addEventListener('click', fn(b)); }); }
+  function logv(id) { return Math.pow(10, +$(id).value); }
+  function setlog(id, v) { $(id).value = Math.log10(v); }
+
+  /* balance beam: getSt() returns {ratio,title,hi,lo,L:{name,txt,col,f},R:{...}} */
+  function makeBalance(id, getSt) {
+    var tg = function () { return clamp(Math.log10(getSt().ratio) / 3, -1, 1) * 0.22; };
+    var s = scene(id, function (w) { return w < 520 ? 0.85 : 0.5; }, function (s, C) {
+      if (!s.playing) s.th = tg();
+      var st = getSt(), ctx = s.ctx, w = s.w, h = s.h, cx = w / 2, py = h * 0.5, half = Math.min(0.36 * w, 300), th = s.th;
+      line(ctx, cx, py, cx, h - 14, C.fg, 3); line(ctx, cx - 34, h - 14, cx + 34, h - 14, C.fg, 3);
+      var xl = cx - half * Math.cos(th), yl = py + half * Math.sin(th), xr = cx + half * Math.cos(th), yr = py - half * Math.sin(th);
+      line(ctx, xl, yl, xr, yr, C.fg, 4);
+      ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(cx, py, 5, 0, 6.2832); ctx.fill();
+      var sl = h * 0.1;
+      function pan(x, y, d) {
+        var col = C[d.col];
+        line(ctx, x, y, x - 36, y + sl, C.muted, 1.2); line(ctx, x, y, x + 36, y + sl, C.muted, 1.2);
+        line(ctx, x - 40, y + sl, x + 40, y + sl, C.fg, 3);
+        var side = 16 + 24 * clamp(d.f, 0, 1);
+        ctx.globalAlpha = 0.85; ctx.fillStyle = col; ctx.fillRect(x - side / 2, y + sl - 3 - side, side, side); ctx.globalAlpha = 1;
+        text(ctx, d.name, x, y + sl + 21, col, 'center', 13, 600);
+        text(ctx, d.txt, x, y + sl + 38, C.fg, 'center', 13);
+      }
+      pan(xl, yl, st.L); pan(xr, yr, st.R);
+      text(ctx, st.title, cx, 32, C.fg, 'center', 24, 700);
+      text(ctx, Math.abs(Math.log10(st.ratio)) < 0.05 ? 'the two are equal' : st.ratio > 1 ? st.hi : st.lo, cx, 54, C.muted, 'center', 13);
+    }, function (s, dt) { s.th += (tg() - s.th) * Math.min(1, dt * 4); });
+    s.th = tg();
+    return s;
+  }
+  var log10 = Math.log10, rnd = Math.random;
+  function disc(ctx, x, y, r, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+  function fmtP(p) {
+    if (p < 1e-2) return fmtSci(p) + ' Pa';
+    if (p < 1e3) return (p < 10 ? p.toFixed(2) : p < 100 ? p.toFixed(1) : p.toFixed(0)) + ' Pa';
+    if (p < 1e6) { var k = p / 1e3; return (k < 10 ? k.toFixed(2) : k < 100 ? k.toFixed(1) : k.toFixed(0)) + ' kPa'; }
+    return (p / 1e6).toFixed(2) + ' MPa';
+  }
+  function fmtG(x) { return x >= 1000 ? x.toFixed(0) : x.toPrecision(3); }
+  function fmt(x) { return (x >= 1e-2 && x < 1e4) ? fmtG(x) : fmtSci(x); }
+  function fmtSg(s) { var m = s * 1000; return (m < 10 ? m.toFixed(1) : m.toFixed(0)) + ' mN/m'; }
+  function fmtRho(r) { return (r < 10 ? r.toFixed(1) : r.toFixed(0)) + ' kg/m³'; }
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  /* heat-transfer helpers: temperature f in [0,1] -> blue..pale..red */
+  function tcol(f) {
+    f = clamp(f, 0, 1);
+    var a = f < 0.5 ? [37, 99, 235] : [226, 232, 240], b = f < 0.5 ? [226, 232, 240] : [220, 38, 38], u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtW(q) { return q < 1e3 ? (q < 10 ? q.toFixed(1) : q.toFixed(0)) + ' W/m²' : q < 1e6 ? (q / 1e3).toFixed(q < 1e4 ? 1 : 0) + ' kW/m²' : (q / 1e6).toFixed(1) + ' MW/m²'; }
+  function fmtH(h) { return (h < 10 ? h.toFixed(1) : h < 1e4 ? h.toFixed(0) : (h / 1e3).toFixed(1) + 'k') + ' W/m²K'; }
+  function fmtK(k) { return (k < 1 ? k.toFixed(2) : k < 10 ? k.toFixed(1) : k.toFixed(0)) + ' W/mK'; }
+  function fmtT(K) { return K.toFixed(0) + ' K'; }
+  function rect(ctx, x, y, w, h, col, a) { ctx.globalAlpha = a === undefined ? 1 : a; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+  function axes(ctx, px0, px1, pt, pb, C) { line(ctx, px0, pt, px0, pb, C.fg, 1.5); line(ctx, px0, pb, px1, pb, C.fg, 1.5); }
+  /* mass-transfer helpers: concentration f in [0,1] -> pale..deep teal */
+  function ccol(f) {
+    f = clamp(f, 0, 1);
+    var a = [148, 163, 184], b = [11, 122, 117], u = f;
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u) + ')';
+  }
+  function fmtD(d) { return fmtSci(d) + ' m²/s'; }
+  function fmtKc(k) { return fmtSci(k) + ' m/s'; }
+  /* reaction-engineering helpers */
+  function stanh(x) { var e = Math.exp(-2 * Math.min(x, 40)); return (1 - e) / (1 + e); }
+  function scosh(x) { return Math.cosh(Math.min(x, 600)); }
+  function eta(p) { return p < 1e-6 ? 1 : stanh(p) / p; }
+  function phiWP(W) { var lo = 1e-4, hi = 1e4, m, i; for (i = 0; i < 80; i++) { m = Math.sqrt(lo * hi); if (m * stanh(m) < W) lo = m; else hi = m; } return Math.sqrt(lo * hi); }
+  function stopX(c, u) { if (c(0) >= u) return 0; if (c(1) <= u) return 1; var lo = 0, hi = 1, m, i; for (i = 0; i < 40; i++) { m = (lo + hi) / 2; if (c(m) < u) lo = m; else hi = m; } return (lo + hi) / 2; }
+  function fmtTm(t) { return t < 1e-3 ? fmtSci(t) + ' s' : t < 120 ? (t < 10 ? t.toFixed(2) : t.toFixed(0)) + ' s' : t < 7200 ? (t / 60).toFixed(0) + ' min' : t < 172800 ? (t / 3600).toFixed(1) + ' h' : (t / 86400).toFixed(0) + ' days'; }
+  function fmtKs(k) { return fmtSci(k) + ' s⁻¹'; }
+  /* generic line plot. o: x0,x1,y0,y1,logx,logy,xt,yt,fns[{f,col,label,dash}],pt{x,y},vl[{x,t}],xl,yl */
+  function plot(ctx, w, h, C, o) {
+    var px0 = 0.12 * w, px1 = w - 16, pt = 0.12 * h, pb = 0.8 * h;
+    var ux = function (x) { return o.logx ? (Math.log10(x) - Math.log10(o.x0)) / (Math.log10(o.x1) - Math.log10(o.x0)) : (x - o.x0) / (o.x1 - o.x0); };
+    var uy = function (y) { return o.logy ? (Math.log10(Math.max(y, 1e-30)) - Math.log10(o.y0)) / (Math.log10(o.y1) - Math.log10(o.y0)) : (y - o.y0) / (o.y1 - o.y0); };
+    var X = function (x) { return px0 + (px1 - px0) * ux(x); }, Y = function (y) { return pb - (pb - pt) * uy(y); };
+    (o.yt || []).forEach(function (v) { line(ctx, px0, Y(v), px1, Y(v), C.line, 1); text(ctx, '' + v, px0 - 6, Y(v) + 4, C.muted, 'right', 11); });
+    (o.xt || []).forEach(function (v) { line(ctx, X(v), pb, X(v), pb + 5, C.fg, 1); text(ctx, '' + v, X(v), pb + 19, C.muted, 'center', 11); });
+    axes(ctx, px0, px1, pt, pb, C);
+    (o.vl || []).forEach(function (v) { line(ctx, X(v.x), pt, X(v.x), pb, C.muted, 1, [5, 4]); text(ctx, v.t, X(v.x), pt - 3, C.muted, 'center', 11); });
+    o.fns.forEach(function (g, gi) {
+      var i, n = 160; ctx.beginPath();
+      for (i = 0; i <= n; i++) { var u = i / n, x = o.logx ? o.x0 * Math.pow(o.x1 / o.x0, u) : o.x0 + (o.x1 - o.x0) * u, y = g.f(x); y = o.logy ? clamp(y, o.y0, o.y1) : clamp(y, o.y0, o.y1); if (i) ctx.lineTo(X(x), Y(y)); else ctx.moveTo(X(x), Y(y)); }
+      ctx.strokeStyle = C[g.col]; ctx.lineWidth = g.dash ? 2 : 3; ctx.setLineDash(g.dash || []); ctx.stroke(); ctx.setLineDash([]);
+      if (g.label) text(ctx, g.label, px1 - 6, pt + 14 + 18 * gi, C[g.col], 'right', 12, 600);
+    });
+    if (o.pt) { var qx = clamp(o.pt.x, o.x0, o.x1), qy = clamp(o.pt.y, o.y0, o.y1); line(ctx, X(qx), Y(qy), X(qx), pb, C.fg, 1, [3, 3]); line(ctx, px0, Y(qy), X(qx), Y(qy), C.fg, 1, [3, 3]); disc(ctx, X(qx), Y(qy), 6, C.c1); }
+    text(ctx, o.yl || '', px0, pt - 14, C.muted, 'left', 12); text(ctx, o.xl || '', (px0 + px1) / 2, pb + 38, C.muted, 'center', 12);
+  }
+  /* slab with a concentration (or temperature) profile; c(x) for x in [0,1], 0 = centre, 1 = surface */
+  function slabScene(ctx, s, C, o) {
+    var w = s.w, h = s.h, N = 40, i, j, sx0 = w * 0.12, sx1 = w * 0.88, y0 = h * 0.08, ht = h * 0.3, cx = (sx0 + sx1) / 2, hw = (sx1 - sx0) / 2;
+    var col = o.col || ccol;
+    for (i = 0; i < N; i++) for (j = 0; j < 2; j++) { var xm = (i + 0.5) / N, xa = j ? cx + hw * i / N : cx - hw * (i + 1) / N; rect(ctx, xa, y0, hw / N + 1, ht, col(o.cc(xm)), 1); }
+    ctx.strokeStyle = C.fg; ctx.lineWidth = 2; ctx.strokeRect(sx0, y0, sx1 - sx0, ht);
+    if (o.dots) for (j = 0; j < 28; j++) {
+      var u = (j + 0.5) / 28, xs = stopX(o.c, u), p = ((s.t * 0.25 + j * 0.173) % 1), side = j % 2 ? 1 : -1, tr = Math.min(1, p / 0.8), xx = 1 - (1 - xs) * tr, yy = y0 + ht * (0.1 + 0.8 * ((j * 0.618) % 1));
+      var a = p < 0.8 ? 0.9 : 1 - (p - 0.8) / 0.2;
+      disc(ctx, cx + side * hw * xx, yy, p < 0.8 ? 3 : 3 + (p - 0.8) * 20, p < 0.8 ? C.fg : C.c1, a * (p < 0.8 ? 1 : 0.6));
+    }
+    text(ctx, 'surface', sx0, y0 + ht + 16, C.muted, 'center', 12); text(ctx, 'surface', sx1, y0 + ht + 16, C.muted, 'center', 12); text(ctx, 'centre', cx, y0 + ht + 16, C.muted, 'center', 12);
+    var px0 = sx0, px1 = sx1, pt = h * 0.6, pb = h * 0.88, X = function (x) { return cx + hw * x; }, Y = function (v) { return pb - (pb - pt) * (v - o.v0) / (o.v1 - o.v0); };
+    line(ctx, px0, pb, px1, pb, C.fg, 1.5); line(ctx, px0, pt, px0, pb, C.fg, 1.5);
+    text(ctx, o.v0.toString(), px0 - 6, pb + 4, C.muted, 'right', 11); text(ctx, o.v1.toString(), px0 - 6, pt + 4, C.muted, 'right', 11);
+    ctx.beginPath(); for (i = 0; i <= 100; i++) { var xx2 = -1 + 2 * i / 100, yy2 = Y(o.pv(Math.abs(xx2))); if (i) ctx.lineTo(X(xx2), yy2); else ctx.moveTo(X(xx2), yy2); } ctx.strokeStyle = C.c1; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, o.label, px0, pt - 10, C.muted, 'left', 12); text(ctx, o.info, w - 8, 16, C.fg, 'right', 12, 600);
+  }
+
+  var DE = 1e-6, TS = 500;
+  var G1 = { H: 100, C: 25, K: 0.2 };
+  function betaOf(o) { return o.H * 1000 * DE * o.C / (o.K * TS); }
+  var s1 = scene('c1', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    var b = betaOf(G1), ph = 2, g = smooth(clamp(((s.t % 9) / 6), 0, 1)), cf = function (x) { return scosh(ph * x) / scosh(ph); }, tr = function (x) { return b * g * (1 - cf(x)); };
+    var vmax = Math.round((1 + Math.max(b, 0.05)) * 100) / 100;
+    slabScene(s.ctx, s, C, { cc: function (x) { return 0.5 + 0.5 * clamp(tr(x) / 0.25, 0, 1); }, col: tcol, c: cf, pv: function (x) { return 1 + tr(x); }, v0: 1, v1: vmax, dots: false, label: 'temperature relative to the surface (T/T_s)', info: 'β = ' + fmt(b) + '   ΔT_max = ' + (b * g * TS).toFixed(0) + ' K' });
+  }, null);
+  function setA() { G1.H = logv('g1H'); G1.C = logv('g1C'); G1.K = logv('g1K'); $('o1H').innerHTML = G1.H.toFixed(0) + ' kJ/mol'; $('o1C').innerHTML = fmt(G1.C) + ' mol/m³'; $('o1K').innerHTML = fmtK(G1.K); var b = betaOf(G1); $('r1').innerHTML = '<div class="big">β = ' + fmt(b) + '</div><div>' + (b < 0.01 ? '<span class="c2">almost isothermal</span>' : b < 0.1 ? 'the centre is a few tens of kelvin hotter' : '<span class="c1">a large temperature rise: danger of hot spots</span>') + '</div><div>maximum rise ΔT<sub>max</sub> = ' + (b * TS).toFixed(0) + ' K at T<sub>s</sub> = 500 K</div>'; }
+  on(['g1H', 'g1C', 'g1K'], setA, s1);
+  press('[data-p1]', function (b) { return function () { var a = b.getAttribute('data-p1').split(','); $('g1H').value = a[0]; $('g1C').value = a[1]; $('g1K').value = a[2]; setA(); s1.dirty = true; }; });
+  var G2 = { H: 100, C: 25, K: 0.2 }, f2 = function (x) { return clamp((log10(x) + 4) / 8, 0, 1); };
+  var s2 = makeBalance('c2', function () {
+    var gen = G2.H * 1000 * DE * G2.C, con = G2.K * TS, b = gen / con;
+    return { ratio: b, title: 'β = ' + fmt(b), hi: 'heat generation wins: the centre heats up', lo: 'conduction wins: the pellet stays at T_s',
+      L: { name: 'heat released', txt: '(−ΔH) D_e C_s = ' + fmt(gen) + ' W/m', col: 'c1', f: f2(gen) }, R: { name: 'heat conducted', txt: 'λ_e T_s = ' + fmt(con) + ' W/m', col: 'c2', f: f2(con) } };
+  });
+  function setB() { G2.H = logv('g2H'); G2.C = logv('g2C'); G2.K = logv('g2K'); $('o2H').innerHTML = G2.H.toFixed(0) + ' kJ/mol'; $('o2C').innerHTML = fmt(G2.C) + ' mol/m³'; $('o2K').innerHTML = fmtK(G2.K); $('r2').innerHTML = '<div class="big">β = ' + fmt(betaOf(G2)) + '</div>'; }
+  on(['g2H', 'g2C', 'g2K'], setB, s2);
+  press('[data-p2]', function (b) { return function () { var a = b.getAttribute('data-p2').split(','); $('g2H').value = a[0]; $('g2C').value = a[1]; $('g2K').value = a[2]; setB(); s2.dirty = true; }; });
+  var B3 = 0.05;
+  var s3 = scene('c3', function (w) { return w < 520 ? 0.9 : 0.5; }, function (s, C) {
+    plot(s.ctx, s.w, s.h, C, { x0: 0.001, x1: 1, y0: 0.3, y1: 1000, logx: true, logy: true, xt: [0.001, 0.01, 0.1, 1], yt: [1, 10, 100, 1000], xl: 'Prater number β', yl: 'maximum temperature rise ΔT_max (K)',
+      fns: [{ f: function (b) { return 300 * b; }, col: 'c2', label: '— T_s = 300 K' }, { f: function (b) { return 500 * b; }, col: 'c1', label: '— T_s = 500 K' }, { f: function (b) { return 800 * b; }, col: 'c3', label: '— T_s = 800 K' }], pt: { x: B3, y: 500 * B3 } });
+  }, null);
+  function setC() { B3 = logv('g3B'); $('o3B').innerHTML = fmt(B3); $('r3').innerHTML = '<div class="big">β = ' + fmt(B3) + '</div><div>maximum rise <span class="c1">' + (500 * B3).toFixed(B3 < 0.01 ? 1 : 0) + ' K</span> at T<sub>s</sub> = 500 K</div>'; }
+  on(['g3B'], setC, s3);
+  press('[data-p3]', function (b) { return function () { setlog('g3B', Math.pow(10, +b.getAttribute('data-p3'))); setC(); s3.dirty = true; }; });
+  setA(); setB(); setC();
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var C = { fg: css('--fg'), muted: css('--muted'), water: css('--water'), c1: css('--c1'), c2: css('--c2'), c3: css('--c3'),
+      plate: css('--plate'), fluid: css('--fluid'), line: css('--line'), stage: css('--stage'), oil: css('--oil'), honey: css('--honey') };
+    for (var n = 0; n < scenes.length; n++) {
+      var s = scenes[n];
+      if (!s.vis) continue;
+      if (s.playing) { s.t += dt; if (s.step) s.step(s, dt); } else if (!s.dirty) continue;
+      s.ctx.clearRect(0, 0, s.w, s.h); s.draw(s, C); s.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
