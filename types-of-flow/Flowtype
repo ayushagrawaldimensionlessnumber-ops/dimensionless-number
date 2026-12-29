@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Types of Flow from the Navier–Stokes Equation</title>
+<style>
+:root{--bg:#0f1722;--panel:#172233;--ink:#e8eef7;--mute:#93a4bb;--line:#2a3a52;--acc:#4fc3f7;--on:#2e7d5b;--off:#5a2f3a;--warm:#ffb74d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px max(14px,env(safe-area-inset-left))}
+.wrap{max-width:980px;margin:0 auto}
+h1{font-size:1.25rem;margin:.2rem 0 .1rem}
+.sub{color:var(--mute);margin:0 0 .8rem;font-size:.9rem}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit;font-size:.86rem}
+.tabs button.on{background:var(--acc);color:#06202e;border-color:var(--acc);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+canvas{width:100%;display:block;border-radius:8px;background:#0b121c}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;align-items:center}
+.chip{padding:3px 9px;border-radius:999px;font-family:ui-monospace,Consolas,monospace;font-size:.82rem;border:1px solid}
+.chip.on{background:#16382d;border-color:var(--on);color:#bff0d6}
+.chip.off{background:#2a1a20;border-color:var(--off);color:#c99;text-decoration:line-through}
+.eq{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:var(--warm);margin:4px 0;word-break:break-word}
+.ctrl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px}
+.ctrl label{display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--mute);min-width:0}
+.ctrl input[type=range]{width:150px;max-width:40vw}
+.ctrl b{color:var(--ink);font-weight:600;min-width:3.2em;display:inline-block}
+.btn{background:#22344d;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit;font-size:.85rem}
+.read{font-family:ui-monospace,Consolas,monospace;font-size:.82rem;color:#bcd;margin-top:6px;min-height:1.3em}
+.note{margin:8px 0 0;font-size:.9rem}
+.note b{color:var(--acc)}
+</style></head><body><div class="wrap">
+<h1>Types of Flow from the Navier–Stokes Equation</h1>
+<p class="sub">One equation, many flows: switch the tab and watch which terms survive.</p>
+<div class="tabs" id="tabs"></div>
+<div class="card">
+<canvas id="cv"></canvas>
+<div class="chips" id="chips"></div>
+<div class="eq" id="eq1"></div>
+<div class="eq" id="eq2"></div>
+<div class="ctrl" id="ctrl"></div>
+<div class="read" id="read"></div>
+<p class="note" id="note"></p>
+</div>
+<p class="sub" style="margin-top:10px">Velocity fields in the Euler, Stokes and natural-convection tabs are standard analytical or schematic fields chosen to show the flow pattern; the developing-flow profile in the first tab is a blend between a flat and a parabolic profile.</p>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=900,H=440,dpr=1;
+function resize(){
+  const w=Math.min(cv.parentElement.clientWidth-20,940);
+  W=Math.max(300,w); H=Math.round(Math.max(280,Math.min(W*0.5,460)));
+  dpr=window.devicePixelRatio||1;
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(cur) cur.init();
+}
+const R=Math.random;
+function clamp(x,a,b){return x<a?a:x>b?b:x}
+function lerp(a,b,t){return a+(b-a)*t}
+function arrow(x1,y1,x2,y2,col,lw){
+  const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);if(L<2)return;
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=lw||1.5;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const a=Math.atan2(dy,dx),h=Math.min(7,L*0.5);
+  ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-h*Math.cos(a-0.45),y2-h*Math.sin(a-0.45));
+  ctx.lineTo(x2-h*Math.cos(a+0.45),y2-h*Math.sin(a+0.45));ctx.closePath();ctx.fill();
+}
+function text(s,x,y,col,size,al){ctx.fillStyle=col||'#cfe';ctx.font=(size||12)+'px system-ui,sans-serif';ctx.textAlign=al||'left';ctx.fillText(s,x,y)}
+function heat(t){ // 0 blue -> 1 red
+  t=clamp(t,0,1);const r=Math.round(lerp(60,255,t)),g=Math.round(t<.5?lerp(140,230,t*2):lerp(230,90,(t-.5)*2)),b=Math.round(lerp(255,60,t));
+  return 'rgb('+r+','+g+','+b+')';
+}
+// streamline tracer for steady fields
+function trace(vel,x0,y0,dir,steps,ds,stop){
+  const pts=[[x0,y0]];let x=x0,y=y0;
+  for(let i=0;i<steps;i++){
+    const v=vel(x,y);const sp=Math.hypot(v[0],v[1]);if(sp<1e-6)break;
+    const k1=[v[0]/sp,v[1]/sp];
+    const v2=vel(x+dir*k1[0]*ds/2,y+dir*k1[1]*ds/2);const sp2=Math.hypot(v2[0],v2[1]);if(sp2<1e-6)break;
+    x+=dir*v2[0]/sp2*ds;y+=dir*v2[1]/sp2*ds;
+    if(x<-5||x>W+5||y<-5||y>H+5)break;
+    if(stop&&stop(x,y))break;
+    pts.push([x,y]);
+  }
+  return pts;
+}
+function strokePts(pts,col,lw){
+  if(pts.length<2)return;ctx.strokeStyle=col;ctx.lineWidth=lw||1;ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
+}
+function dots(P,col,r){ctx.fillStyle=col;for(const p of P){ctx.beginPath();ctx.arc(p.x,p.y,r||2,0,6.2832);ctx.fill()}}
+
+/* ---------------- Mode 1: fully developed flow ---------------- */
+const M1={
+  id:'dev',name:'Fully developed (Poiseuille)',
+  terms:[0,0,1,1,0],
+  eq1:'Steady, parallel, fully developed:  u = u(y) only,  ∂/∂t = 0,  ∂/∂x(u) = 0,  v = 0',
+  eq2:'0 = −dp/dx + μ d²u/dy²   ⇒   u(y) = (G/2μ)·(h² − y²),  G = −dp/dx',
+  note:'<b>What you see:</b> near the inlet the profile is flat and still developing. Further downstream the velocity depends only on y: the convective term vanishes and the pressure gradient is balanced purely by viscous stress. The dye line shows the parabolic profile (centreline speed = 1.5 × mean).',
+  sliders:[{id:'G',label:'Pressure gradient G',min:.5,max:2.5,step:.1,val:1,f:v=>v.toFixed(1)},{id:'mu',label:'Viscosity μ',min:.5,max:3,step:.1,val:1,f:v=>v.toFixed(1)}],
+  init(){this.t=0;this.P=[];this.D=[];this.spawn=0;for(let i=0;i<110;i++)this.P.push({x:R()*W,y:this.y0()+R()*this.hw()*2})},
+  y0(){return H/2-this.hw()},hw(){return H*0.34},
+  ub(){return 60*this.v.G/this.v.mu},
+  u(x,y){const hw=this.hw(),eta=clamp((y-H/2)/hw,-1,1);const s=1-Math.exp(-x/(0.25*W));return this.ub()*((1-s)+s*1.5*(1-eta*eta))},
+  step(dt){
+    this.t+=dt;this.spawn+=dt;
+    if(this.spawn>2.2){this.spawn=0;const col=[];for(let i=0;i<=26;i++)col.push({x:W*0.27,y:H/2-this.hw()+2*this.hw()*i/26});this.D.push(col)}
+    for(const p of this.P){p.x+=this.u(p.x,p.y)*dt;if(p.x>W){p.x=0;p.y=this.y0()+R()*this.hw()*2}}
+    for(const c of this.D){for(const p of c)p.x+=this.u(p.x,p.y)*dt}
+    this.D=this.D.filter(c=>c[0].x<W+60||c[13].x<W);
+  },
+  draw(){
+    const hw=this.hw();
+    ctx.fillStyle='#223049';ctx.fillRect(0,H/2-hw-14,W,14);ctx.fillRect(0,H/2+hw,W,14);
+    text('wall (u = 0, no slip)',8,H/2-hw-3,'#8aa',11);
+    dots(this.P,'rgba(140,200,255,.55)',1.8);
+    ctx.strokeStyle='#ffb74d';ctx.lineWidth=2;
+    for(const c of this.D){ctx.beginPath();c.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
+    for(const fx of [0.12,0.4,0.7,0.92]){
+      const x=fx*W;for(let i=0;i<=8;i++){const y=H/2-hw+2*hw*i/8;const L=this.u(x,y)*0.55;arrow(x,y,x+L,y,'rgba(255,255,255,.7)',1.2)}
+      ctx.strokeStyle='rgba(255,255,255,.25)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x,H/2-hw);ctx.lineTo(x,H/2+hw);ctx.stroke();ctx.setLineDash([]);
+    }
+    text('developing region',W*0.04,H-16,'#9bd',12);text('fully developed region →',W*0.55,H-16,'#9bd',12);
+    arrow(W*0.5,H-34,W*0.5,H-34,'#fff');
+  },
+  read(){const mu=this.v.mu,G=this.v.G;return 'mean speed ∝ G/μ = '+(G/mu).toFixed(2)+'    centreline = 1.5 × mean = '+(1.5*G/mu).toFixed(2)+'  (relative units)'}
+};
+
+/* ---------------- Mode 2: compressible vs incompressible ---------------- */
+function AAs(M){const g=1.4;return (1/M)*Math.pow((2/(g+1))*(1+(g-1)/2*M*M),(g+1)/(2*(g-1)))}
+function solveM(target){let lo=1e-4,hi=1;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(AAs(m)>target)lo=m;else hi=m}return (lo+hi)/2}
+const M2={
+  id:'comp',name:'Compressible vs incompressible',
+  terms:[1,1,1,1,1],
+  eq1:'Compressible:  ∂ρ/∂t + ∇·(ρu) = 0   (ρ varies, ∇·u ≠ 0)          Incompressible:  ∇·u = 0   (ρ = const)',
+  eq2:'Rule of thumb: density changes stay below 5 % when Ma < 0.3  (Δρ/ρ ≈ ½ Ma²)',
+  note:'<b>What you see:</b> the same converging duct, same inlet speed. In the incompressible duct (bottom) the fluid speeds up only because the area shrinks (u·A = const). In the compressible duct (top) the density also falls (dots fade), so the fluid must speed up more. At low Mach the two behave alike; raise Ma and they separate, until the throat chokes at Ma = 1.',
+  sliders:[{id:'Ma',label:'Inlet Mach number',min:.05,max:.7,step:.01,val:.2,f:v=>v.toFixed(2)}],
+  area(x){const t=clamp((x/W-0.3)/0.4,0,1);const s=t*t*(3-2*t);return 1-0.45*s},
+  build(){
+    const M0=this.v.Ma,N=240;this.tab=[];const g=1.4;const c0=AAs(M0);this.choked=false;
+    for(let i=0;i<=N;i++){
+      const x=W*i/N,r=this.area(x);let tg=c0*r;let M;
+      if(tg<=1){M=1;this.choked=true}else M=solveM(tg);
+      const rho=Math.pow((1+0.2*M0*M0)/(1+0.2*M*M),2.5);
+      const u=M/M0*Math.sqrt((1+0.2*M0*M0)/(1+0.2*M*M));
+      this.tab.push({M:M,rho:rho,u:u,ui:1/r});
+    }
+  },
+  get(x){const i=clamp(Math.round(x/W*240),0,240);return this.tab[i]},
+  init(){this.v=this.v||{Ma:.2};this.build();this.PA=[];this.PB=[];for(let i=0;i<150;i++){this.PA.push({x:R()*W,e:R()*2-1});this.PB.push({x:R()*W,e:R()*2-1})}},
+  step(dt){
+    this.build();const u0=70;
+    for(const p of this.PA){const q=this.get(p.x);p.x+=u0*q.u*dt;if(p.x>W){p.x=0;p.e=R()*2-1}}
+    for(const p of this.PB){const q=this.get(p.x);p.x+=u0*q.ui*dt;if(p.x>W){p.x=0;p.e=R()*2-1}}
+  },
+  draw(){
+    const hh=H*0.19;
+    const rows=[{yc:H*0.27,P:this.PA,comp:true,lab:'COMPRESSIBLE  (ρ varies)'},{yc:H*0.73,P:this.PB,comp:false,lab:'INCOMPRESSIBLE  (ρ constant)'}];
+    for(const r of rows){
+      ctx.strokeStyle='#4a6a90';ctx.lineWidth=2.5;
+      ctx.beginPath();for(let x=0;x<=W;x+=4)ctx[x?'lineTo':'moveTo'](x,r.yc-this.area(x)*hh);ctx.stroke();
+      ctx.beginPath();for(let x=0;x<=W;x+=4)ctx[x?'lineTo':'moveTo'](x,r.yc+this.area(x)*hh);ctx.stroke();
+      text(r.lab,8,r.yc-hh-8,r.comp?'#ffb74d':'#7fd1ff',12);
+      for(const p of r.P){
+        const y=r.yc+p.e*this.area(p.x)*hh*0.92;
+        const rho=r.comp?this.get(p.x).rho:1;
+        ctx.fillStyle=r.comp?'rgba(255,183,77,'+clamp(rho*0.95,0.12,1)+')':'rgba(127,209,255,.9)';
+        ctx.beginPath();ctx.arc(p.x,y,2,0,6.2832);ctx.fill();
+      }
+    }
+    text('inlet',6,H-6,'#789',11);text('throat',W*0.7,H-6,'#789',11,'center');
+  },
+  read(){const q=this.tab[240];let mm=0,rmin=1,um=0;for(const t of this.tab){if(t.M>mm)mm=t.M;if(t.rho<rmin)rmin=t.rho;if(t.u>um)um=t.u}
+    const ui=this.tab[240].ui;
+    return 'throat: Ma = '+mm.toFixed(2)+(this.choked?' (CHOKED)':'')+'   ρ/ρ₀ = '+rmin.toFixed(2)+'   speed-up  compressible '+um.toFixed(2)+'×  vs incompressible '+ (1/0.55).toFixed(2)+'×'}
+};
+
+/* ---------------- Mode 3: Euler (inviscid) around a cylinder ---------------- */
+const M3={
+  id:'euler',name:'Inviscid (Euler / Bernoulli)',
+  terms:[1,1,1,0,1],
+  eq1:'Euler:  ρ Du/Dt = −∇p + ρg      (μ = 0,  Re → ∞)',
+  eq2:'Steady along a streamline:  p + ½ρu² + ρgz = const   (Bernoulli)',
+  note:'<b>What you see:</b> potential flow past a circular cylinder. Fluid speeds up over the shoulders (up to 2U) and pressure drops there (surface colour: blue = low p, red = high p). The flow is perfectly symmetric front to back, so there is no drag (d’Alembert paradox). Real fluids need viscosity to explain the wake: this is only valid outside the thin boundary layer.',
+  sliders:[{id:'U',label:'Free-stream speed U',min:.4,max:2,step:.1,val:1,f:v=>v.toFixed(1)}],
+  a(){return H*0.14},
+  vel(x,y){const a=this.a(),dx=x-W/2,dy=y-H/2,r2=dx*dx+dy*dy,a2=a*a;if(r2<a2*0.9)return[0,0];
+    return [1-a2*(dx*dx-dy*dy)/(r2*r2),-a2*2*dx*dy/(r2*r2)]},
+  init(){this.v=this.v||{U:1};this.P=[];for(let i=0;i<150;i++)this.P.push(this.mk(true));this.SL=[];
+    const me=this;for(let k=-7;k<=7;k++){const y0=H/2+k*H*0.058;if(Math.abs(k)<1&&false)continue;this.SL.push(trace((x,y)=>me.vel(x,y),0,y0,1,900,3,(x,y)=>Math.hypot(x-W/2,y-H/2)<me.a()))}},
+  mk(r){return {x:r?R()*W:0,y:H*0.04+R()*H*0.92}},
+  step(dt){const U=90*this.v.U,a=this.a();
+    for(const p of this.P){const v=this.vel(p.x,p.y);p.x+=v[0]*U*dt;p.y+=v[1]*U*dt;
+      if(p.x>W||p.y<0||p.y>H||Math.hypot(p.x-W/2,p.y-H/2)<a){Object.assign(p,this.mk(false))}}},
+  draw(){const a=this.a();
+    for(const s of this.SL)strokePts(s,'rgba(120,180,255,.22)',1);
+    // surface pressure ring
+    for(let i=0;i<120;i++){const th=i/120*6.2832;const cp=1-4*Math.sin(th)*Math.sin(th);
+      ctx.strokeStyle=heat((cp+3)/4);ctx.lineWidth=7;ctx.beginPath();ctx.arc(W/2,H/2,a+3.5,th,th+0.056);ctx.stroke()}
+    ctx.fillStyle='#1c2a40';ctx.beginPath();ctx.arc(W/2,H/2,a,0,6.2832);ctx.fill();
+    dots(this.P,'rgba(190,225,255,.9)',2);
+    text('stagnation: u = 0, p max',W/2-a-8,H/2-a-14,'#f99',11,'right');
+    text('u = 2U, p min',W/2,H/2-a-14,'#9cf',11,'center');
+    arrow(14,H-18,60,H-18,'#fff');text('U',66,H-14,'#fff',12);
+  },
+  read(){const U=this.v.U;return 'at the top: u = 2U = '+(2*U).toFixed(1)+',  Cp = 1 − 4 sin²θ = −3  (Cp = (p − p∞)/(½ρU²))'}
+};
+
+/* ---------------- Mode 4: Creeping (Stokes) flow past a sphere ---------------- */
+const M4={
+  id:'stokes',name:'Creeping flow (Stokes)',
+  terms:[0,0,1,1,0],
+  eq1:'Stokes:  0 = −∇p + μ∇²u + ρg        ∇·u = 0           (Re ≪ 1)',
+  eq2:'Linear in u:  reversing the driving flips every streamline (kinematic reversibility).   Drag  F = 6πμaU',
+  note:'<b>What you see:</b> meridional plane of flow past a sphere at Re ≪ 1. Inertia is gone, so the flow is the same in front and behind (no wake), and the disturbance reaches several radii away. Drag the slider through zero: the whole flow reverses and the particles retrace their paths.',
+  sliders:[{id:'U',label:'Velocity U (± reverses)',min:-1,max:1,step:.05,val:.6,f:v=>v.toFixed(2)}],
+  a(){return H*0.17},
+  vel(x,y){const a=this.a(),dx=x-W/2,dy=y-H/2,r=Math.hypot(dx,dy);if(r<a)return[0,0];
+    const c=dx/r,s=Math.abs(dy)/r,k=a/r;
+    const ur=c*(1-1.5*k+0.5*k*k*k),ut=-s*(1-0.75*k-0.25*k*k*k);
+    const ux=ur*c-ut*s,uyp=ur*s+ut*c;return [ux,uyp*(dy<0?-1:1)]},
+  init(){this.v=this.v||{U:.6};this.P=[];for(let i=0;i<170;i++)this.P.push({x:R()*W,y:R()*H});this.SL=[];
+    const me=this;for(let k=-8;k<=8;k++){const y0=H/2+k*H*0.055;
+      const f=trace((x,y)=>me.vel(x,y),0,y0,1,1200,3,(x,y)=>Math.hypot(x-W/2,y-H/2)<me.a());this.SL.push(f)}},
+  step(dt){const U=90*this.v.U,a=this.a(),sg=U>=0?1:-1;
+    for(const p of this.P){const v=this.vel(p.x,p.y);p.x+=v[0]*U*dt;p.y+=v[1]*U*dt;
+      if(p.x>W+2||p.x<-2||p.y<0||p.y>H||Math.hypot(p.x-W/2,p.y-H/2)<a){p.x=sg>0?0:W;p.y=H*0.04+R()*H*0.92}}},
+  draw(){const a=this.a();
+    for(const s of this.SL)strokePts(s,'rgba(120,180,255,.22)',1);
+    const g=ctx.createRadialGradient(W/2-a*.3,H/2-a*.3,a*.1,W/2,H/2,a);g.addColorStop(0,'#3a5a85');g.addColorStop(1,'#1c2a40');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(W/2,H/2,a,0,6.2832);ctx.fill();
+    dots(this.P,'rgba(190,225,255,.9)',2);
+    const U=this.v.U;if(Math.abs(U)>0.02){const L=Math.abs(U)*46;if(U>0)arrow(14,H-18,14+L,H-18,'#fff');else arrow(14+L,H-18,14,H-18,'#fff');text('U',22+L,H-14,'#fff',12)}
+    text('no wake: front/back symmetric',W/2,H/2+a+22,'#9bd',11,'center');
+  },
+  read(){return 'Re ≪ 1: ρ(u·∇)u is negligible, so the flow depends linearly on U: u(x; −U) = −u(x; U)'}
+};
+
+/* ---------------- Mode 5: Hydrostatic ---------------- */
+const M5={
+  id:'hydro',name:'Hydrostatic (u = 0)',
+  terms:[0,0,1,0,1],
+  eq1:'u = 0  ⇒   0 = −∇p + ρg      ⇒   dp/dz = −ρg',
+  eq2:'p(h) = p₀ + ρ g h      (pressure grows linearly with depth;  buoyancy  F_b = ρ g V)',
+  note:'<b>What you see:</b> with no motion there is no inertia and no viscous stress, so pressure alone balances gravity. Pressure acts normal to every surface and is the same at equal depth. Move the probe: the cube feels a bigger push on its bottom face than on its top, and the difference is the buoyant force.',
+  sliders:[{id:'rho',label:'Density ρ (kg/m³)',min:500,max:1500,step:50,val:1000,f:v=>v.toFixed(0)},{id:'h',label:'Probe depth h (m)',min:.5,max:3.5,step:.05,val:1.5,f:v=>v.toFixed(2)}],
+  init(){this.v=this.v||{rho:1000,h:1.5};this.P=[];for(let i=0;i<120;i++)this.P.push({x:R(),y:R(),ph:R()*6})},
+  step(dt){for(const p of this.P)p.ph+=dt},
+  geo(){const L=W*0.12,T=H*0.14,B=H*0.94,Rr=W*0.62;return{L:L,T:T,B:B,Rr:Rr,D:4,s:(B-T)/4}},
+  draw(){
+    const g=this.geo(),rho=this.v.rho,h=this.v.h;
+    const pmax=rho*9.81*g.D;
+    const grd=ctx.createLinearGradient(0,g.T,0,g.B);grd.addColorStop(0,'#173a5e');grd.addColorStop(1,'#0b1c3a');
+    ctx.fillStyle=grd;ctx.fillRect(g.L,g.T,g.Rr-g.L,g.B-g.T);
+    ctx.strokeStyle='#8fb4de';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(g.L,g.T-6);ctx.lineTo(g.L,g.B);ctx.lineTo(g.Rr,g.B);ctx.lineTo(g.Rr,g.T-6);ctx.stroke();
+    ctx.strokeStyle='#7fd1ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.L,g.T);ctx.lineTo(g.Rr,g.T);ctx.stroke();
+    text('free surface  p = p₀',g.L+8,g.T-8,'#9cf',11);
+    for(const p of this.P){const x=g.L+8+p.x*(g.Rr-g.L-16),y=g.T+6+p.y*(g.B-g.T-12)+Math.sin(p.ph*1.3)*0.4;
+      ctx.fillStyle='rgba(160,210,255,.45)';ctx.beginPath();ctx.arc(x,y,1.6,0,6.2832);ctx.fill()}
+    // wall pressure arrows (right wall, outward)
+    for(let i=1;i<=7;i++){const d=i*0.5,y=g.T+d*g.s;const L=(d/g.D)*(W*0.12);arrow(g.L-4,y,g.L-4-L,y,'#ffb74d',1.5)}
+    text('p ∝ depth',g.L-6,g.B+16,'#fb8',11,'right');
+    // gauge on right
+    const gx=g.Rr+36,gw=26;
+    for(let i=0;i<60;i++){const t=i/59;ctx.fillStyle=heat(t);ctx.fillRect(gx,g.T+t*(g.B-g.T),gw,(g.B-g.T)/59+1)}
+    text('p',gx+gw/2,g.T-8,'#fff',12,'center');
+    text('p₀',gx+gw+4,g.T+9,'#cde',11);text('p₀+ρgD',gx+gw+4,g.B-2,'#cde',11);
+    // probe line
+    const py=g.T+h*g.s;
+    ctx.strokeStyle='#fff';ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(g.L,py);ctx.lineTo(gx+gw,py);ctx.stroke();ctx.setLineDash([]);
+    text('h = '+h.toFixed(2)+' m',g.Rr-6,py-5,'#fff',11,'right');
+    // cube at probe depth
+    const cs=0.6,cx=(g.L+g.Rr)/2,top=g.T+(h-cs/2)*g.s,bot=g.T+(h+cs/2)*g.s,cw=cs*g.s;
+    ctx.fillStyle='rgba(255,190,90,.85)';ctx.fillRect(cx-cw/2,top,cw,bot-top);
+    const pt=rho*9.81*(h-cs/2),pb=rho*9.81*(h+cs/2);const sc=70/pmax*1.0;
+    const Lt=pt/pmax*110,Lb=pb/pmax*110;
+    arrow(cx,top-Lt,cx,top,'#ff8a80',2);arrow(cx,bot+Lb,cx,bot,'#80ff9a',2);
+    text('p·A  top',cx+cw/2+8,top-Lt/2+4,'#ff8a80',11);text('p·A  bottom',cx+cw/2+8,bot+Lb/2+4,'#80ff9a',11);
+    ctx.fillStyle='#331';text('V',cx,(top+bot)/2+4,'#321',12,'center');
+    arrow(g.L-4,g.T+g.s*0.1,g.L-4,g.T+g.s*0.1,'#fff');
+  },
+  read(){const rho=this.v.rho,h=this.v.h;const p=rho*9.81*h,cs=0.6,Fb=rho*9.81*cs*cs*cs;
+    return 'gauge p = ρgh = '+(p/1000).toFixed(1)+' kPa    net buoyancy on a 0.6 m cube = ρgV = '+(Fb/1000).toFixed(2)+' kN'}
+};
+
+/* ---------------- Mode 6: Boussinesq natural convection ---------------- */
+const M6={
+  id:'bouss',name:'Natural convection (Boussinesq)',
+  terms:[1,1,1,1,1],
+  eq1:'ρ₀ Du/Dt = −∇p′ + μ∇²u + ρ₀β(T − T₀) g       ∇·u = 0',
+  eq2:'ρ treated as constant everywhere EXCEPT in the buoyancy term;  Ra = gβΔT L³/(να)  sets the strength',
+  note:'<b>What you see:</b> a cavity with a hot left wall and a cold right wall (schematic cell pattern). Warm fluid is lighter, so the only place density matters is the gravity term: it rises along the hot wall, crosses the top and sinks along the cold wall. At small Ra the fluid barely moves (conduction); at large Ra a vigorous cell develops.',
+  sliders:[{id:'lr',label:'log₁₀ Ra',min:2,max:8,step:.1,val:5,f:v=>v.toFixed(1)}],
+  init(){this.v=this.v||{lr:5};this.P=[];for(let i=0;i<260;i++)this.P.push({x:R(),y:R()});},
+  box(){const m=Math.min(W*0.5,H*0.9);return{x:(W-m)/2,y:(H-m)/2,m:m}},
+  amp(){return clamp((this.v.lr-2)/6,0,1)},
+  step(dt){
+    const A=this.amp();
+    for(const p of this.P){
+      // y up in physics: x right, y up. psi=-a sin(pi x) sin(pi y): u=dpsi/dy, v=-dpsi/dx
+      const a=0.5*A*A+0.03*A;      const uu=-a*Math.PI*Math.sin(Math.PI*p.x)*Math.cos(Math.PI*p.y);
+      const vv=a*Math.PI*Math.cos(Math.PI*p.x)*Math.sin(Math.PI*p.y);
+      // uu: at top (cos(pi*1)=-1) -> +, flow to the right at top;  vv: at x=0 -> upward
+      p.x+=uu*dt;p.y+=vv*dt;
+      if(p.x<0||p.x>1||p.y<0||p.y>1||(Math.abs(uu)+Math.abs(vv))<1e-5&&R()<0.002){p.x=R();p.y=R()}
+    }
+  },
+  draw(){
+    const b=this.box(),A=this.amp();
+    // background temperature (conduction -> boundary layers as Ra grows)
+    const bl=lerp(1,0.12,A);
+    for(let i=0;i<60;i++){const t=i/59;const xx=b.x+t*b.m;
+      // temperature profile: tends to a mid-core value with thin boundary layers
+      const tt=t<0.5?lerp(1,0.5,clamp(t/(0.5*bl+0.0001),0,1)):lerp(0.5,0,clamp((t-(1-0.5*bl))/(0.5*bl+0.0001),0,1));
+      const T=lerp(1-t,tt,A);ctx.fillStyle=heat(T);ctx.globalAlpha=.35;ctx.fillRect(xx,b.y,b.m/59+1,b.m);ctx.globalAlpha=1}
+    ctx.strokeStyle='#8fb4de';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.m,b.m);
+    ctx.fillStyle='#ff5252';ctx.fillRect(b.x-7,b.y,7,b.m);ctx.fillStyle='#448aff';ctx.fillRect(b.x+b.m,b.y,7,b.m);
+    text('HOT  T_h',b.x-12,b.y-8,'#f88',12,'left');text('COLD  T_c',b.x+b.m+7,b.y-8,'#8af',12,'right');
+    for(const p of this.P){const X=b.x+p.x*b.m,Y=b.y+(1-p.y)*b.m;
+      const w=A*Math.sqrt(Math.sin(Math.PI*p.x));const T=lerp(1-p.x,0.5+0.45*(p.y-0.5),w);
+      ctx.fillStyle=heat(T);ctx.beginPath();ctx.arc(X,Y,2.2,0,6.2832);ctx.fill()}
+    // gravity arrow
+    arrow(b.x-60,b.y+b.m*0.35,b.x-60,b.y+b.m*0.65,'#fff');text('g',b.x-52,b.y+b.m*0.52,'#fff',13);
+    arrow(b.x+8,b.y+b.m*0.75,b.x+8,b.y+b.m*0.35,'#ffb4b4',2.5);if(b.m>380)text('hot fluid rises',b.x+14,b.y+b.m*0.5,'#fbb',11);
+    arrow(b.x+b.m-8,b.y+b.m*0.25,b.x+b.m-8,b.y+b.m*0.65,'#b4c8ff',2.5);if(b.m>380)text('cold fluid sinks',b.x+b.m-14,b.y+b.m*0.5,'#bcf',11,'right');
+  },
+  read(){const lr=this.v.lr;const reg=lr<3.5?'conduction-dominated, almost no motion':lr<6.5?'laminar convection cell':'strong convection with thin boundary layers';
+    return 'Ra = 10^'+lr.toFixed(1)+'   →   '+reg}
+};
+
+const modes=[M1,M2,M3,M4,M5,M6];
+let cur=null,running=true;
+const tabsEl=document.getElementById('tabs'),chipsEl=document.getElementById('chips'),ctrlEl=document.getElementById('ctrl');
+const names=['ρ ∂u/∂t','ρ (u·∇)u','−∇p','μ ∇²u','ρ g'];
+function select(m){
+  cur=m;
+  [...tabsEl.children].forEach((b,i)=>b.classList.toggle('on',modes[i]===m));
+  chipsEl.innerHTML='<span style="color:var(--mute);font-size:.8rem">Navier–Stokes terms:</span>';
+  names.forEach((n,i)=>{const s=document.createElement('span');s.className='chip '+(m.terms[i]?'on':'off');s.textContent=n;chipsEl.appendChild(s)});
+  document.getElementById('eq1').textContent=m.eq1;document.getElementById('eq2').textContent=m.eq2;
+  document.getElementById('note').innerHTML=m.note;
+  m.v=m.v||{};ctrlEl.innerHTML='';
+  m.sliders.forEach(s=>{
+    if(m.v[s.id]===undefined)m.v[s.id]=s.val;
+    const lab=document.createElement('label');lab.textContent=s.label;
+    const inp=document.createElement('input');inp.type='range';inp.min=s.min;inp.max=s.max;inp.step=s.step;inp.value=m.v[s.id];
+    const out=document.createElement('b');out.textContent=s.f(+inp.value);
+    inp.oninput=()=>{m.v[s.id]=+inp.value;out.textContent=s.f(+inp.value)};
+    lab.appendChild(inp);lab.appendChild(out);ctrlEl.appendChild(lab)});
+  const pb=document.createElement('button');pb.className='btn';pb.textContent=running?'Pause':'Play';
+  pb.onclick=()=>{running=!running;pb.textContent=running?'Pause':'Play'};ctrlEl.appendChild(pb);
+  m.init();
+}
+modes.forEach(m=>{const b=document.createElement('button');b.textContent=m.name;b.onclick=()=>select(m);tabsEl.appendChild(b)});
+resize();select(M1);
+window.addEventListener('resize',()=>{resize()});
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(running)cur.step(dt);
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b121c';ctx.fillRect(0,0,W,H);
+  cur.draw();
+  document.getElementById('read').textContent=cur.read();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__select=i=>select(modes[i]);
+})();
+</script></body></html>
